@@ -11,7 +11,7 @@ import { PLUGIN_ROOT, REPO_ROOT } from "../../support/plugin-paths";
 
 const SPDX = "PolyForm-Noncommercial-1.0.0";
 const NOTICE =
-  "Required Notice: Copyright (c) 2026 Camilo Gomez Restrepo and Ivan Gutierrez";
+  "Required Notice: Copyright (c) 2026 Camilo Gomez Restrepo and Ivan Andres Gutierrez Agudelo";
 
 function read(file: string): string {
   return readFileSync(file, "utf8");
