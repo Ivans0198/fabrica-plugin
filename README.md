@@ -108,7 +108,7 @@ tag `v<versión>`, que es el que usan las llamadas a los workflows.
 
 ## Licencia
 
-Copyright (c) 2026 Camilo Gomez Restrepo e Ivan Gutierrez. La fábrica se
+Copyright (c) 2026 Camilo Gomez Restrepo e Ivan Andres Gutierrez Agudelo. La fábrica se
 publica con la [PolyForm Noncommercial 1.0.0](LICENSE): se puede usar,
 estudiar y modificar con fines personales o no comerciales. Venderla, usarla
 en un trabajo comercial o publicarla como propia requiere una licencia aparte
