@@ -105,3 +105,15 @@ contrato entre las llamadas de los proyectos y los reusable workflows. Corren
 en este repo (`kit.yml`), no en cada proyecto. Una versión nueva cambia
 `plugins/fabrica/.claude-plugin/plugin.json` → `version` y se publica con el
 tag `v<versión>`, que es el que usan las llamadas a los workflows.
+
+## Licencia
+
+Copyright (c) 2026 Camilo Gomez Restrepo e Ivan Gutierrez. La fábrica se
+publica con la [PolyForm Noncommercial 1.0.0](LICENSE): se puede usar,
+estudiar y modificar con fines personales o no comerciales. Venderla, usarla
+en un trabajo comercial o publicarla como propia requiere una licencia aparte
+de sus autores.
+
+La carpeta `plugins/fabrica/speckit-bundle/` es una copia de Spec Kit de
+GitHub, Inc. y conserva su licencia MIT
+(`plugins/fabrica/speckit-bundle/LICENSE-spec-kit`).
