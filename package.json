@@ -10,5 +10,6 @@
     "js-yaml": "^4.1.0",
     "prettier": "^3.3.0",
     "vitest": "^4.1.11"
-  }
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
 }
