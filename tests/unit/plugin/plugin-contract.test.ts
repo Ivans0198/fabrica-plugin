@@ -265,6 +265,32 @@ describe("planeación con Spec Kit", () => {
     expect(rules).toMatch(/speckit-implement/);
   });
 
+  // E2 y E3 de truckconnect-mobile: la misma corrección se pidió PR tras PR,
+  // el PR salía en inglés con docLang "es", y el worker dejaba "una persona
+  // debe correr Maestro" sin mirar el job android que ya lo corría (rojo
+  // cuatro veces).
+  it("el worker lee lo pedido en la épica antes de empezar", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+
+    expect(rules).toContain("fabrica-epic-feedback N");
+  });
+
+  it("la descripción del PR va en docLang", () => {
+    const step = read("rules/fabrica.md").replace(/\s+/g, " ");
+    const pr = step.slice(step.indexOf("7. **PR**"), step.indexOf("8. **"));
+
+    expect(pr).toMatch(/description to a file, in `factory\.json` → `docLang`/);
+  });
+
+  it("el worker espera y lee los checks del PR antes de terminar", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+    const pr = rules.slice(rules.indexOf("7. **PR**"), rules.indexOf("8. **"));
+
+    expect(pr).toContain("gh pr checks");
+    expect(pr).toMatch(/android/);
+    expect(pr).toMatch(/[Nn]ever write that a person must run/);
+  });
+
   it("el revisor revisa contra los escenarios de la historia", () => {
     const body = read("agents/code-reviewer.md").replace(/\s+/g, " ");
 

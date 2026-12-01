@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Lo que una persona pidió en los PRs ya mergeados de la misma épica, para leer antes de empezar. Uso: fabrica-epic-feedback <N>
+exec bash "$(dirname "$(readlink -f "$0")")/../scripts/epic-feedback.sh" "$@"
