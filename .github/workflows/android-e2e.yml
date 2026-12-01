@@ -44,8 +44,45 @@ permissions:
   contents: read
 
 jobs:
-  android:
+  # Con 12 flows el emulador se caía a los 11 minutos ("device offline") y el
+  # último flow nunca terminaba (truckconnect-mobile #139, 2026-12-02). Los
+  # flows se reparten en tandas de hasta FLOWS_PER_SHARD, cada una en su
+  # emulador; scripts/android-e2e.sh corre solo los de su tanda.
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Reparte los flows en tandas
+        run: |
+          FLOWS_PER_SHARD=5
+          MAX_SHARDS=6
+          flows=0
+          if [ -d .maestro ]; then
+            flows=$(find .maestro -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) \
+              ! -name 'config.yaml' ! -name 'config.yml' | wc -l)
+          fi
+          total=$(( (flows + FLOWS_PER_SHARD - 1) / FLOWS_PER_SHARD ))
+          [ "$total" -ge 1 ] || total=1
+          [ "$total" -le "$MAX_SHARDS" ] || total=$MAX_SHARDS
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+          echo "shards=$(seq -s, 1 "$total" | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
+          echo "$flows flows en $total tanda(s)"
+
+  android:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      # Una tanda roja no corta las demás: se ven todos los flows rotos.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     # La compilación sin caché tarda unos 20 minutos en 2 núcleos, con la
     # caché de Gradle unos 10, y con el APK en la caché nada. El emulador y
     # los flows, unos 5.
@@ -185,6 +222,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Emulador y flows
         if: steps.android.outputs.enabled == 'true'
+        env:
+          FABRICA_ANDROID_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.total }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           # Un repo privado corre en 2 núcleos y 7,7 GB: con la API 35 de
@@ -204,7 +243,7 @@ jobs:
         if: failure() && steps.android.outputs.enabled == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-e2e
+          name: android-e2e-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/android-logs
             ~/.maestro/tests

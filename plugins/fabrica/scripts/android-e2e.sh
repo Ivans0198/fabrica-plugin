@@ -17,6 +17,8 @@
 # Usage: scripts/android-e2e.sh <apk> <carpeta de logs>
 #   FABRICA_ANDROID_PORT          puerto del servidor (8081)
 #   FABRICA_ANDROID_SERVER_WAIT   segundos de espera al servidor (180)
+#   FABRICA_ANDROID_SHARD         "i/n": corre solo la tanda i de n de los
+#                                 flows de .maestro/ (ver más abajo)
 #
 # Requires: fabrica-cmd, curl y adb en el PATH.
 
@@ -30,12 +32,36 @@ POLL="${FABRICA_ANDROID_POLL:-2}"
 mkdir -p "$LOGS"
 
 server=""
+aside=""
 finish() {
   # El servidor en su propio grupo: matarlo a él solo dejaba vivo a node.
   [ -z "$server" ] || kill -TERM -- "-$server" 2>/dev/null || kill -TERM "$server" 2>/dev/null || true
   adb logcat -d > "$LOGS/logcat.txt" 2>/dev/null || true
+  # Los flows de otras tandas vuelven a .maestro/.
+  if [ -n "$aside" ]; then
+    mv "$aside"/* .maestro/ 2>/dev/null || true
+    rmdir "$aside" 2>/dev/null || true
+  fi
 }
 trap finish EXIT
+
+# Tandas: con 12 flows el emulador de la CI se caía a los 11 minutos ("device
+# offline") y el último flow nunca terminaba (truckconnect-mobile #139,
+# 2026-12-02). android-e2e.yml reparte los flows entre varios emuladores: la
+# tanda i de n corre los flows i, i+n, i+2n... de .maestro/ en orden
+# alfabético. Los demás se apartan mientras corre androidE2e y vuelven al
+# terminar. Solo cuentan los archivos sueltos de .maestro/: las subcarpetas
+# (subflows, recursos) y config.yaml quedan siempre.
+SHARD="${FABRICA_ANDROID_SHARD:-}"
+if [ -n "$SHARD" ]; then
+  if ! [[ "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -lt 1 ] ||
+    [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+    echo "❌ FABRICA_ANDROID_SHARD tiene que ser i/n con 1 ≤ i ≤ n; llegó '$SHARD'." >&2
+    exit 1
+  fi
+  shard_index="${BASH_REMATCH[1]}"
+  shard_total="${BASH_REMATCH[2]}"
+fi
 
 if [ ! -f "$APK" ]; then
   echo "❌ No está el APK en $APK. commands.androidBuild tiene que dejarlo ahí, o factory.json → androidApk tiene que decir dónde queda." >&2
@@ -79,6 +105,26 @@ else
     echo "⚠ No pude armar el bundle antes de los flows; la app lo pedirá al arrancar." >&2
   fi
   echo "::endgroup::"
+fi
+
+if [ -n "$SHARD" ] && [ -d .maestro ]; then
+  aside=$(mktemp -d)
+  position=0
+  mine=()
+  while IFS= read -r flow; do
+    if [ $((position % shard_total + 1)) -eq "$shard_index" ]; then
+      mine+=("$flow")
+    else
+      mv ".maestro/$flow" "$aside/"
+    fi
+    position=$((position + 1))
+  done < <(find .maestro -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) \
+    ! -name 'config.yaml' ! -name 'config.yml' -printf '%f\n' | LC_ALL=C sort)
+  echo "Tanda $SHARD: ${mine[*]:-ningún flow}"
+  if [ "${#mine[@]}" -eq 0 ]; then
+    echo "✓ Esta tanda no tiene flows."
+    exit 0
+  fi
 fi
 
 fabrica-cmd androidE2e

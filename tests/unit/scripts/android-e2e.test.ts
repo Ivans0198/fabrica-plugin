@@ -45,6 +45,10 @@ interface Fake {
   serverDies?: boolean;
   /** Intentos de curl que fallan antes de que el servidor responda. */
   slowStatus?: number;
+  /** Flows en .maestro/ (archivos sueltos). */
+  flows?: string[];
+  /** FABRICA_ANDROID_SHARD, "i/n". */
+  shard?: string;
 }
 
 function run(fake: Fake = {}) {
@@ -62,7 +66,7 @@ case "$1" in
   androidServe)
     echo "metro arrancando"
     ${fake.serverDies ? 'echo "Error: puerto ocupado"; exit 1' : 'trap "echo server-killed >> ' + log + '; exit 0" TERM; while :; do sleep 0.1; done'} ;;
-  androidE2e) exit ${fake.e2e ?? 0} ;;
+  androidE2e) echo "flows: $(ls .maestro 2>/dev/null | tr '\\n' ' ')" >> "${log}"; exit ${fake.e2e ?? 0} ;;
 esac`),
   );
   writeFileSync(
@@ -87,6 +91,12 @@ exit 0`,
   );
   for (const f of ["fabrica-cmd", "curl", "adb"])
     chmodSync(path.join(bin, f), 0o755);
+  if (fake.flows) {
+    mkdirSync(path.join(dir, ".maestro", "subflows"), { recursive: true });
+    writeFileSync(path.join(dir, ".maestro", "subflows", "login.yaml"), "");
+    for (const f of fake.flows)
+      writeFileSync(path.join(dir, ".maestro", f), "");
+  }
   const logs = path.join(dir, "logs");
   const apk = path.join(dir, "app-debug.apk");
   if (!fake.noApk) writeFileSync(apk, "apk");
@@ -98,6 +108,7 @@ exit 0`,
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
       FABRICA_ANDROID_SERVER_WAIT: "3",
       FABRICA_ANDROID_POLL: "0.1",
+      ...(fake.shard ? { FABRICA_ANDROID_SHARD: fake.shard } : {}),
     },
     timeout: 15_000,
   });
@@ -107,6 +118,7 @@ exit 0`,
     err: r.stderr,
     calls: readFileSync(log, "utf8"),
     logs,
+    dir,
   };
 }
 
@@ -198,5 +210,51 @@ describe("android-e2e.sh", () => {
     expect(r.calls).not.toContain("androidE2e");
     expect(r.err).toMatch(/no respondió/);
     expect(r.calls).toContain("server-killed");
+  });
+
+  // Con 12 flows el emulador de la CI se caía a los 11 minutos ("device
+  // offline") y el último flow nunca terminaba (truckconnect-mobile #139,
+  // 2026-12-02): cada tanda corre en su emulador solo sus flows.
+  describe("en tandas", () => {
+    const flows = ["a.yaml", "b.yaml", "c.yaml", "d.yaml", "e.yml"];
+
+    it("la tanda i de n corre solo los flows i, i+n... en orden alfabético", () => {
+      const r = run({ flows, shard: "2/3" });
+
+      expect(r.code, r.err).toBe(0);
+      const ran = r.calls
+        .match(/flows: (.*)/)![1]!
+        .trim()
+        .split(" ");
+      expect(ran.filter((f) => f !== "subflows").sort()).toEqual([
+        "b.yaml",
+        "e.yml",
+      ]);
+      // Las subcarpetas (subflows, recursos) quedan siempre.
+      expect(ran).toContain("subflows");
+    });
+
+    it("deja .maestro como estaba al terminar, aunque los flows fallen", () => {
+      const r = run({ flows, shard: "1/2", e2e: 1 });
+
+      expect(r.code).toBe(1);
+      for (const f of flows)
+        expect(existsSync(path.join(r.dir, ".maestro", f)), f).toBe(true);
+    });
+
+    it("sin tanda corre todos", () => {
+      const r = run({ flows });
+
+      expect(r.code, r.err).toBe(0);
+      expect(r.calls).toMatch(/flows: .*a\.yaml.*e\.yml/);
+    });
+
+    it("rechaza una tanda mal escrita", () => {
+      const r = run({ flows, shard: "4/3" });
+
+      expect(r.code).not.toBe(0);
+      expect(r.err).toMatch(/FABRICA_ANDROID_SHARD/);
+      expect(r.calls).not.toContain("androidE2e");
+    });
   });
 });

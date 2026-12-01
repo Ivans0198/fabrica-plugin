@@ -24,18 +24,24 @@ interface Step {
   env?: Record<string, string>;
 }
 
+interface Job {
+  "timeout-minutes"?: number;
+  steps: Step[];
+  permissions?: object;
+  needs?: string | string[];
+  outputs?: Record<string, string>;
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
+}
+
 interface Workflow {
   on: Record<string, unknown>;
   permissions?: Record<string, string>;
   concurrency?: { group: string; "cancel-in-progress"?: boolean };
-  jobs: Record<
-    string,
-    { "timeout-minutes"?: number; steps: Step[]; permissions?: object }
-  >;
+  jobs: Record<string, Job>;
 }
 
 const parse = (file: string) => load(readFileSync(file, "utf8")) as Workflow;
-const steps = () => Object.values(parse(WORKFLOW).jobs)[0]!.steps;
+const steps = () => parse(WORKFLOW).jobs.android!.steps;
 const indexOf = (pred: (s: Step) => boolean) => steps().findIndex(pred);
 
 describe("android-e2e.yml", () => {
@@ -246,10 +252,48 @@ describe("android-e2e.yml", () => {
     expect(build.run).toMatch(/pkill .*GradleDaemon/);
   });
 
-  it("tiene un tope de tiempo", () => {
-    const job = Object.values(parse(WORKFLOW).jobs)[0]!;
+  it("cada job tiene un tope de tiempo", () => {
+    for (const [name, job] of Object.entries(parse(WORKFLOW).jobs)) {
+      expect(job["timeout-minutes"], name).toBeGreaterThan(0);
+      expect(job["timeout-minutes"], name).toBeLessThanOrEqual(60);
+    }
+  });
 
-    expect(job["timeout-minutes"]).toBeGreaterThan(0);
-    expect(job["timeout-minutes"]).toBeLessThanOrEqual(60);
+  // Con 12 flows el emulador se caía a los 11 minutos ("device offline") y el
+  // último flow nunca terminaba (truckconnect-mobile #139, 2026-12-02).
+  describe("en tandas", () => {
+    it("un job plan cuenta los flows y reparte una tanda cada 5", () => {
+      const plan = parse(WORKFLOW).jobs.plan!;
+      const run = plan.steps.map((s) => s.run ?? "").join("\n");
+
+      expect(plan.outputs?.shards).toBeDefined();
+      expect(plan.outputs?.total).toBeDefined();
+      expect(run).toContain(".maestro");
+      expect(run).toMatch(/FLOWS_PER_SHARD=5/);
+    });
+
+    it("android corre una tanda por emulador, sin cortar las demás si una falla", () => {
+      const android = parse(WORKFLOW).jobs.android!;
+
+      expect(android.needs).toContain("plan");
+      expect(android.strategy?.["fail-fast"]).toBe(false);
+      expect(String(android.strategy?.matrix?.shard)).toContain(
+        "needs.plan.outputs.shards",
+      );
+      const emulator = android.steps.find((s) =>
+        s.uses?.startsWith("reactivecircus/android-emulator-runner@"),
+      )!;
+      expect(emulator.env?.FABRICA_ANDROID_SHARD).toBe(
+        "${{ matrix.shard }}/${{ needs.plan.outputs.total }}",
+      );
+    });
+
+    it("cada tanda sube sus logs con su propio nombre", () => {
+      const upload = steps().find((s) =>
+        s.uses?.startsWith("actions/upload-artifact@"),
+      )!;
+
+      expect(String(upload.with?.name)).toContain("matrix.shard");
+    });
   });
 });
