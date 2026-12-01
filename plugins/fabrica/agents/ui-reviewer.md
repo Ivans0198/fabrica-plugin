@@ -118,7 +118,13 @@ Severities:
   change.
 - `Major`: clearly wrong against the mockup, a broken item of the
   `design-system.md` checklist, any other objective defect from the baseline
-  heuristics, or an accessibility failure.
+  heuristics, or an accessibility failure. Also: text smaller than the
+  project's minimum, even when the mockup draws it smaller (the minimum
+  wins); a loading indicator, skeleton or placeholder in a screenshot of a
+  loaded state; a fixed text that is false in the state shown (it mentions
+  something not captured yet, says "done" while it is pending); a new visible
+  state, or a section below the first screen, that no screenshot of the
+  change shows.
 - `Minor`: judgment calls the checklist does not cover, and polish.
 
 ## Convergence protocol (important)

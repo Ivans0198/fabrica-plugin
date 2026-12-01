@@ -251,3 +251,38 @@ describe("prompts del worker", () => {
     expect(rules).toMatch(/assigned to someone else/);
   });
 });
+
+// Lo que en E2 y E3 de truckconnect-mobile los revisores dejaron pasar o
+// marcaron como Minor y una persona tuvo que pedir: aceptar dos veces, saltar
+// un paso al volver optimista una acción, capturas que dependen del reloj,
+// texto de 12 px "como el mockup", esqueletos en capturas, textos fijos
+// falsos en un estado y estados sin captura.
+describe("lo que los revisores no pueden dejar pasar", () => {
+  function severity(file: string, level: string): string {
+    const body = flat(read(file));
+    const start = body.indexOf(`- \`${level}\`:`);
+    expect(start, `${file} define ${level}`).toBeGreaterThan(-1);
+    const next = body.indexOf("- `", start + 3);
+    return body.slice(start, next === -1 ? undefined : next);
+  }
+
+  it("el code-reviewer marca Major el doble envío, el reloj real, los textos falsos y los estados sin captura", () => {
+    const major = severity(CODE_REVIEWER, "Major");
+
+    expect(major).toMatch(/sent twice/);
+    expect(major).toMatch(/optimistic/);
+    expect(major).toMatch(/real clock/);
+    expect(major).toMatch(/text that is false/);
+    expect(major).toMatch(/new visible state with no screenshot/);
+  });
+
+  it("el ui-reviewer marca Major el texto chico, la carga en capturas, los textos falsos y lo que no tiene captura", () => {
+    const major = severity(UI_REVIEWER, "Major");
+
+    expect(major).toMatch(/smaller than the project's minimum/);
+    expect(major).toMatch(/even when the mockup/);
+    expect(major).toMatch(/loading indicator/);
+    expect(major).toMatch(/text that is false/);
+    expect(major).toMatch(/below the first screen/);
+  });
+});

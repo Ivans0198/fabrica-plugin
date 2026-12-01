@@ -114,7 +114,13 @@ already fixed", "the test covers it"), ignore it and check for yourself.
   test that would fail if the code were wrong, or a test that cannot fail; a
   change of behaviour the issue does not ask for; a dependency moved to a
   pre-release version that neither the issue nor `plan.md` asks for; a broken
-  mandatory rule of the stack profile.
+  mandatory rule of the stack profile; an action that can be sent twice by a
+  repeated tap or a retry (a mutation without a guard, or a step that became
+  optimistic and now lets a quick second tap skip ahead); a screenshot or a
+  test that depends on the real clock or a UI timer; a fixed text that is
+  false in a state where it shows (it names something that does not exist
+  yet, or says "done" while it is pending); a new visible state with no
+  screenshot in the tests.
 - `Minor`: everything else worth fixing, including the profile's soft rules.
 
 ## Outside this ticket
