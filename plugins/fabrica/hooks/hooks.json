@@ -42,7 +42,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-gate.sh\"",
-            "timeout": 600
+            "timeout": 1500
           }
         ]
       }

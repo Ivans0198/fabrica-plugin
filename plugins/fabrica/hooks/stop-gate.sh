@@ -165,10 +165,18 @@ is_generated_noise_file() {
 # before the path.
 readonly PORCELAIN_STATUS_PREFIX_LEN=3
 
+# Lo que no sigue git dentro de .claude/ es de Claude Code o de quien opera la
+# fábrica (logs de fabrica-backlog, notas): nunca es código a verificar. Un
+# archivo seguido de .claude/ (settings.json) sí cuenta.
+is_untracked_claude_file() {
+  [ "${1:0:2}" = "??" ] && [[ "${1:$PORCELAIN_STATUS_PREFIX_LEN}" == .claude/* ]]
+}
+
 only_generated_noise_is_dirty() {
   local status_line
   while IFS= read -r status_line; do
     [ -z "$status_line" ] && continue
+    is_untracked_claude_file "$status_line" && continue
     is_generated_noise_file "${status_line:$PORCELAIN_STATUS_PREFIX_LEN}" || return 1
   done <<<"$(git status --porcelain 2>/dev/null)"
   return 0
@@ -228,12 +236,16 @@ fi
 # no se corre. Si factory.json está mal, eso también bloquea: un gate que no
 # puede leer qué verificar no puede dejar pasar nada.
 #
-# Cada check tiene plazo: lo que queda de GATE_BUDGET, por debajo de los 600 s
+# Cada check tiene plazo: lo que queda de GATE_BUDGET, por debajo de los 1500 s
 # del hook en hooks.json, para que un check colgado bloquee en vez de que el
-# hook se corte. Si falla, Claude recibe las últimas OUTPUT_TAIL líneas, y la
-# salida entera queda en .factory/state/gate-<check>.log: una suite roja
-# grande llenaba el contexto.
-GATE_BUDGET=570
+# hook se corte. Alcanza para una suite e2e de unos 20 min con la máquina
+# cargada (la de truckconnect-mobile, 190 tests, tardaba 11 a 13 min). Tras el
+# plazo recibe SIGTERM y tiene GATE_KILL_AFTER segundos para limpiar antes del
+# SIGKILL. Si falla, Claude recibe las últimas OUTPUT_TAIL líneas, y la salida
+# entera queda en .factory/state/gate-<check>.log: una suite roja grande
+# llenaba el contexto.
+GATE_BUDGET=1440
+GATE_KILL_AFTER=30
 OUTPUT_TAIL=150
 run_check() {
   local name="$1" label="$2" status out log limit runner=() why=""
@@ -247,7 +259,8 @@ run_check() {
   fi
   limit="${FACTORY_CHECK_TIMEOUT:-$((GATE_BUDGET - SECONDS))}"
   [ "$limit" -gt 0 ] || fail "❌ $label did not run: the Stop gate ran out of time (${GATE_BUDGET}s). Make the checks faster."
-  command -v timeout >/dev/null 2>&1 && runner=(timeout --kill-after=5 "$limit")
+  command -v timeout >/dev/null 2>&1 &&
+    runner=(timeout --kill-after="$GATE_KILL_AFTER" "$limit")
   out=$(mktemp)
   "${runner[@]}" "${FACTORY_CMD[@]}" > "$out" 2>&1 < /dev/null
   status=$?
@@ -304,6 +317,42 @@ while ui_review_server_alive; do
   sleep 1
   waited=$((waited + 1))
 done
+
+# El dev server que Playwright levanta para la suite corre aparte (detached):
+# si el plazo corta la suite, quedaba suelto en el puerto de la app y el gate
+# siguiente chocaba con él (truckconnect-mobile, 2026-12-01). Si el puerto
+# estaba libre antes del e2e, al salir se apaga lo que quedó escuchando ahí.
+# Lo que ya estaba antes (un dev server de la persona) no se toca.
+app_port() {
+  local url port
+  url=$(factory_read_value appUrl 2>/dev/null)
+  [[ "$url" =~ ^https?://(localhost|127\.0\.0\.1)(:([0-9]+))? ]] || return 1
+  port="${BASH_REMATCH[3]}"
+  [ -n "$port" ] && printf '%s' "$port"
+}
+port_listener_pids() {
+  command -v ss >/dev/null 2>&1 || return 0
+  ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u
+}
+free_app_port() {
+  local pids waited=0
+  pids=$(port_listener_pids "$APP_PORT")
+  [ -n "$pids" ] || return 0
+  # shellcheck disable=SC2086 # una lista de pids, a propósito sin comillas
+  kill $pids 2>/dev/null
+  while [ -n "$(port_listener_pids "$APP_PORT")" ] && [ "$waited" -lt 10 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  pids=$(port_listener_pids "$APP_PORT")
+  # shellcheck disable=SC2086
+  [ -z "$pids" ] || kill -9 $pids 2>/dev/null
+  return 0
+}
+APP_PORT=$(app_port || true)
+if [ -n "$APP_PORT" ] && [ -z "$(port_listener_pids "$APP_PORT")" ]; then
+  trap free_app_port EXIT
+fi
 FABRICA_IGNORE_SNAPSHOTS=1 run_check e2e "E2E (a11y/fidelidad)"
 
 rm -f "$COUNTER_FILE"

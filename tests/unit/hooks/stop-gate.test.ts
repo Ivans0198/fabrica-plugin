@@ -8,6 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -597,6 +598,55 @@ describe.each(READERS)("comandos de factory.json (lector: %s)", (reader) => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // Playwright levanta el dev server de la app como proceso aparte (detached).
+  // Si el gate corta la suite, el servidor quedaba suelto en el puerto de la
+  // app y el gate siguiente chocaba con él (truckconnect-mobile, 2026-12-01).
+  it.skipIf(process.platform === "win32" || !hasSs())(
+    "libera el puerto de la app que un check dejó ocupado",
+    async () => {
+      const port = await freePort();
+      const server = `require('http').createServer().listen(${port})`;
+      const spawnDetached = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => {}, 30000)`;
+      await prepare(() => ({ e2e: ["node", "-e", spawnDetached] }), {
+        appUrl: `http://localhost:${port}`,
+      });
+
+      const { code } = await runStopGate(workDir, {
+        ...process.env,
+        FACTORY_JSON_READER: reader,
+        FACTORY_CHECK_TIMEOUT: "2",
+      });
+
+      expect(code).toBe(2);
+      expect(await portIsFree(port)).toBe(true);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it.skipIf(process.platform === "win32" || !hasSs())(
+    "no toca un servidor que ya ocupaba el puerto antes del check",
+    async () => {
+      const port = await freePort();
+      const busy = createServer().listen(port);
+      try {
+        await prepare(() => ({ e2e: ["node", "-e", "process.exit(0)"] }), {
+          appUrl: `http://localhost:${port}`,
+        });
+
+        await runStopGate(workDir, {
+          ...process.env,
+          FACTORY_JSON_READER: reader,
+        });
+
+        expect(busy.listening).toBe(true);
+        expect(await portIsFree(port)).toBe(false);
+      } finally {
+        busy.close();
+      }
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   it(
     "bloquea y suma un intento cuando el comando falla",
     async () => {
@@ -714,6 +764,37 @@ function runBashScript(
     child.on("error", reject);
     child.on("close", (code) => resolve({ code, stdout, stderr }));
   });
+}
+
+/** `ss` decide quién ocupa un puerto; sin él el gate no libera nada. */
+function hasSs(): boolean {
+  return spawnSync("bash", ["-c", "command -v ss"]).status === 0;
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function portIsFree(port: number): Promise<boolean> {
+  // El proceso suelto puede tardar un instante en soltar el puerto.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const free = await new Promise<boolean>((resolve) => {
+      const probe = createServer();
+      probe.once("error", () => resolve(false));
+      probe.listen(port, () => probe.close(() => resolve(true)));
+    });
+    if (free) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
 }
 
 function toBashPath(nativePath: string): string {
@@ -879,6 +960,55 @@ describe("guard de árbol limpio", () => {
 
       expect(code).toBe(0);
       expect(await checksRan(markerFile)).toBe(false);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it.each([".claude/backlog-34.log", ".claude/notas/turno.md"])(
+    "pasa cuando la única suciedad es un archivo sin seguimiento en .claude/ (%s)",
+    async (untracked) => {
+      ({ workDir, originDir } = await createFixtureRepo());
+      await mkdir(path.dirname(path.join(workDir, untracked)), {
+        recursive: true,
+      });
+      await writeFile(path.join(workDir, untracked), "log del operador\n");
+      const { binDir, markerFile } = await installChecksRanMarkerBin();
+      stubBinDir = binDir;
+
+      const { code } = await runStopGate(workDir, {
+        ...process.env,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      });
+
+      expect(code).toBe(0);
+      expect(await checksRan(markerFile)).toBe(false);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "corre los checks cuando cambia un archivo seguido dentro de .claude/",
+    async () => {
+      ({ workDir, originDir } = await createFixtureRepo());
+      const { code: prepared, stderr: prepErr } = await runBashScript(
+        workDir,
+        `set -e
+         mkdir -p .claude
+         echo '{}' > .claude/settings.json
+         git add .claude/settings.json && git commit -q -m settings
+         git push -q origin HEAD:main
+         echo '{"permissions":{}}' > .claude/settings.json`,
+      );
+      expect(prepared, prepErr).toBe(0);
+      const { binDir, markerFile } = await installChecksRanMarkerBin();
+      stubBinDir = binDir;
+
+      await runStopGate(workDir, {
+        ...process.env,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      });
+
+      expect(await checksRan(markerFile)).toBe(true);
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
@@ -1456,6 +1586,29 @@ describe("workflows", () => {
       "FACTORY_GATE: ${{ steps.trust.outputs.hooks }}",
     ]);
     expect(backlogYml).not.toMatch(/FACTORY_GATE/);
+  });
+});
+
+// En truckconnect-mobile la suite e2e llegó a 190 tests (11 a 13 min con
+// carga) y el gate la cortaba a los 570 s: un worker pasó 74 min reintentando.
+// El plazo tiene que alcanzar para una suite así y quedar dentro del timeout
+// del hook, con lugar para que el check limpie tras el SIGINT.
+describe("plazo del Stop gate", () => {
+  /** Una suite e2e mediana, con la máquina cargada. */
+  const MIN_GATE_BUDGET_SECONDS = 20 * 60;
+
+  it("alcanza para una suite e2e mediana y cabe en el timeout del hook", async () => {
+    const hooks = JSON.parse(
+      await readFile(pluginFile(".claude/hooks/hooks.json"), "utf8"),
+    );
+    const hookTimeout: number = hooks.hooks.Stop[0].hooks[0].timeout;
+    const script = await readFile(STOP_GATE_SCRIPT, "utf8");
+    const budget = Number(script.match(/^GATE_BUDGET=(\d+)$/m)?.[1]);
+    const killAfter = Number(script.match(/^GATE_KILL_AFTER=(\d+)$/m)?.[1]);
+
+    expect(budget).toBeGreaterThanOrEqual(MIN_GATE_BUDGET_SECONDS);
+    expect(killAfter).toBeGreaterThan(0);
+    expect(budget + killAfter).toBeLessThan(hookTimeout);
   });
 });
 
