@@ -51,12 +51,26 @@ enforces this; you cannot end the session with failing checks.
    `FABRICA_IGNORE_SNAPSHOTS=1`. A UI story changes them on purpose; never
    regenerate them yourself. A person accepts them from the PR's visual job
    with `visual-baselines.yml`, so say in the PR description which
-   screenshots change and why.
-   The `fabrica:ui-reviewer` subagent (APPROVED) is additionally required according
-   to the UI-review policy in `factory.json` → `review.uiReview`:
-   `"always"` = every UI change; `"label"` (default, and the value when the
-   file or the key is missing) = only when this issue carries the `ui-review`
-   label; `"off"` = never.
+   screenshots change and why. Copy that list from the visual job's
+   "Capturas para revisar" summary (`gh run view <id>`), never from memory.
+   What the screenshots must cover:
+   - every new visible state the ticket adds (empty, error, loading only
+     when it is a real state, a notice, a dialog, a permission screen) has
+     its own screenshot, in every viewport;
+   - a section below the first screen gets a scrolled screenshot of its
+     own: a full-page capture of a scroll view shows only the top;
+   - one screenshot per test, or `expect.soft(page).toHaveScreenshot(...)`:
+     a failing capture stops the test and hides the ones after it, which
+     then get accepted unseen;
+   - no loading indicator, skeleton or real clock in a screenshot of a
+     loaded state: mock the data and fix the time.
+     Open the PNGs you generated before you push and check they show what the
+     test name says.
+     The `fabrica:ui-reviewer` subagent (APPROVED) is additionally required according
+     to the UI-review policy in `factory.json` → `review.uiReview`:
+     `"always"` = every UI change; `"label"` (default, and the value when the
+     file or the key is missing) = only when this issue carries the `ui-review`
+     label; `"off"` = never.
 5. The `fabrica:code-reviewer` subagent has replied `APPROVED`: no Blocker and no
    Major findings open (step 5 of the lifecycle).
 6. Budget: 5 correction cycles TOTAL across all
@@ -230,6 +244,13 @@ Execute these steps IN ORDER:
    `fabrica-release N --needs-human "<what the spec is missing>"`: the
    approved spec only changes through a person.
 
+   **What the epic already asked for.** With exit 0, also run
+   `fabrica-epic-feedback N`. It prints the comments on the merged PRs of
+   the same spec: corrections a person already asked for in this epic
+   (screenshots of the lower part of a screen, a state without a capture,
+   the PR language, the CI result). Apply them from the start; the person
+   should never have to ask for the same thing twice.
+
 4. **TDD** until green (Definition of Done items 1–3). Commit as you go:
    every time a piece is green (tests passing, lint and types clean), commit
    it before starting the next one. The turn budget can run out without
@@ -278,13 +299,24 @@ Execute these steps IN ORDER:
 body -q .body` → edit → `gh issue edit N --body-file`). A box you cannot back
    with a test stays unchecked and gets a comment explaining why.
 
-7. **PR**: write the description to a file and open it as draft:
+7. **PR**: write the description to a file, in `factory.json` → `docLang`
+   (English only when `docLang` is `en`), and open it as draft:
    `gh pr create --draft --body-file /tmp/pr-N.md`. The body MUST contain
    `Closes #N`, a summary of what was implemented, a one-line justification for
    any new runtime dependency, and a loud **⚠ Not verified** section if anything
    could not be checked. A human merges; never merge yourself, never push to
    the base branch and never force-push. In a worker, `hooks/worker-guard.sh`
    blocks those commands.
+   **Read the PR's checks before you finish.** After the last push, wait for
+   them (`gh pr checks N --watch`) and read each result. A red `checks` or
+   `android` job is yours: open its log (`gh run view <id> --log-failed`,
+   and for `android` the artifact with the Maestro screenshots and logcat
+   via `gh run download`), fix it, push and wait again. `visual / compare`
+   red only because of screenshots this ticket adds or changes on purpose is
+   expected: a person accepts them. The `android` job runs every `.maestro/`
+   flow on an emulator, so never write that a person must run them
+   (`commands.androidE2e`) when that job did: say what it ran and that it
+   passed. Only what no CI job checks goes under **⚠ Not verified**.
    If the issue carries the `auto-merge` label (a human put it there on
    purpose): in a worker (`fabrica-backlog`, the cloud) leave the PR as a
    draft; after you stop, the orchestrator waits for its checks and merges

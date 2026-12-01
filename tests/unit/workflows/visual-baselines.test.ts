@@ -119,6 +119,24 @@ describe("visual-baselines.yml", () => {
     expect(artifact?.if).toBe("failure()");
   });
 
+  // El PR declaraba a mano qué capturas cambiaban y se olvidaba de la mitad
+  // (truckconnect-mobile #98, #102): la lista sale de lo que vio el job.
+  it("cuando falla, lista en el resumen las capturas nuevas y las que cambiaron", () => {
+    const steps = stepsOf("compare");
+    const summary = steps.find((step) =>
+      step.run?.includes("scripts/visual-summary.sh"),
+    );
+    const plugin = steps.find(
+      (step) =>
+        step.uses?.startsWith("actions/checkout") && step.with?.repository,
+    );
+
+    expect(summary?.if).toBe("failure()");
+    expect(plugin?.if).toBe("failure()");
+    expect(plugin?.with?.["persist-credentials"]).toBe(false);
+    expect(steps.indexOf(plugin!)).toBeLessThan(steps.indexOf(summary!));
+  });
+
   it("acepta una línea base nueva sólo cuando un humano lanza el workflow", () => {
     const accept = parseWorkflow().jobs.accept;
 

@@ -94,6 +94,21 @@ jobs:
             playwright-report/
           retention-days: 14
           if-no-files-found: ignore
+      # La lista de capturas nuevas y cambiadas sale de lo que vio el job, no
+      # de lo que el PR declara a mano (se olvidaba de la mitad). Va después
+      # del artefacto para que el plugin no entre en él.
+      - name: Trae el plugin fabrica
+        if: failure()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.fabrica_repo }}
+          ref: ${{ inputs.fabrica_ref }}
+          path: .fabrica-plugin
+          token: ${{ secrets.FABRICA_PLUGIN_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Lista las capturas nuevas y las que cambiaron
+        if: failure()
+        run: bash .fabrica-plugin/plugins/fabrica/scripts/visual-summary.sh
 
   report-incident:
     needs: compare
