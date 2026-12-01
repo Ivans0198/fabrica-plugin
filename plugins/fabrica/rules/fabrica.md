@@ -51,12 +51,26 @@ enforces this; you cannot end the session with failing checks.
    `FABRICA_IGNORE_SNAPSHOTS=1`. A UI story changes them on purpose; never
    regenerate them yourself. A person accepts them from the PR's visual job
    with `visual-baselines.yml`, so say in the PR description which
-   screenshots change and why.
-   The `fabrica:ui-reviewer` subagent (APPROVED) is additionally required according
-   to the UI-review policy in `factory.json` → `review.uiReview`:
-   `"always"` = every UI change; `"label"` (default, and the value when the
-   file or the key is missing) = only when this issue carries the `ui-review`
-   label; `"off"` = never.
+   screenshots change and why. Copy that list from the visual job's
+   "Capturas para revisar" summary (`gh run view <id>`), never from memory.
+   What the screenshots must cover:
+   - every new visible state the ticket adds (empty, error, loading only
+     when it is a real state, a notice, a dialog, a permission screen) has
+     its own screenshot, in every viewport;
+   - a section below the first screen gets a scrolled screenshot of its
+     own: a full-page capture of a scroll view shows only the top;
+   - one screenshot per test, or `expect.soft(page).toHaveScreenshot(...)`:
+     a failing capture stops the test and hides the ones after it, which
+     then get accepted unseen;
+   - no loading indicator, skeleton or real clock in a screenshot of a
+     loaded state: mock the data and fix the time.
+     Open the PNGs you generated before you push and check they show what the
+     test name says.
+     The `fabrica:ui-reviewer` subagent (APPROVED) is additionally required according
+     to the UI-review policy in `factory.json` → `review.uiReview`:
+     `"always"` = every UI change; `"label"` (default, and the value when the
+     file or the key is missing) = only when this issue carries the `ui-review`
+     label; `"off"` = never.
 5. The `fabrica:code-reviewer` subagent has replied `APPROVED`: no Blocker and no
    Major findings open (step 5 of the lifecycle).
 6. Budget: 5 correction cycles TOTAL across all

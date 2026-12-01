@@ -282,6 +282,23 @@ describe("planeación con Spec Kit", () => {
     expect(pr).toMatch(/description to a file, in `factory\.json` → `docLang`/);
   });
 
+  // truckconnect-mobile: capturas solo del viewport (cuatro veces), estados
+  // nuevos sin captura, capturas ocultas tras la primera que falla, y la
+  // lista de capturas del PR escrita de memoria.
+  it("las capturas cubren cada estado y sección, no se ocultan y se listan desde el job", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+    const dod = rules.slice(
+      rules.indexOf("## Definition of Done"),
+      rules.indexOf("### Apps with sign-in"),
+    );
+
+    expect(dod).toMatch(/every new visible state/);
+    expect(dod).toMatch(/below the first screen/);
+    expect(dod).toContain("expect.soft");
+    expect(dod).toMatch(/[Oo]pen the PNGs/);
+    expect(dod).toContain("Capturas para revisar");
+  });
+
   it("el worker espera y lee los checks del PR antes de terminar", () => {
     const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
     const pr = rules.slice(rules.indexOf("7. **PR**"), rules.indexOf("8. **"));
