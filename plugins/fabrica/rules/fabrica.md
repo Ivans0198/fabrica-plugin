@@ -66,6 +66,12 @@ enforces this; you cannot end the session with failing checks.
      loaded state: mock the data and fix the time.
      Open the PNGs you generated before you push and check they show what the
      test name says.
+   - for every screenshot the visual job lists as changed, download the
+     `visual-diff` artifact (`gh run download <id>`), open its
+     `<name>-expected.png` and `<name>-actual.png`, and say in the PR what
+     changed between them and which part of the ticket caused it. If a
+     change is not one the ticket asked for, fix it or explain it; never
+     write that you did not confirm the cause.
      The `fabrica:ui-reviewer` subagent (APPROVED) is additionally required according
      to the UI-review policy in `factory.json` → `review.uiReview`:
      `"always"` = every UI change; `"label"` (default, and the value when the
@@ -304,8 +310,14 @@ body -q .body` → edit → `gh issue edit N --body-file`). A box you cannot bac
    `gh pr create --draft --body-file /tmp/pr-N.md`. The body MUST contain
    `Closes #N`, a summary of what was implemented, a one-line justification for
    any new runtime dependency, and a loud **⚠ Not verified** section if anything
-   could not be checked. A human merges; never merge yourself, never push to
-   the base branch and never force-push. In a worker, `hooks/worker-guard.sh`
+   could not be checked. If you changed a file your tasks do not name and
+   other stories of the same spec use too (a shared component, a message
+   list, a test helper from Foundational), keep the change additive (a new
+   optional prop, a new export; never rename, reorder or change what exists)
+   and list those files under **Shared files changed**: parallel PRs that
+   touch them conflict, and the person merges them in order. A human
+   merges; never merge yourself, never push to the base branch and never
+   force-push. In a worker, `hooks/worker-guard.sh`
    blocks those commands.
    **Read the PR's checks before you finish.** After the last push, wait for
    them (`gh pr checks N --watch`) and read each result. A red `checks` or
