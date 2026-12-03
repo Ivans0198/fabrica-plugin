@@ -169,6 +169,12 @@ trae su vista previa.
 4. Guarda la URL en `factory.json` → `prodUrl` y en el README, en un PR que
    mergeas tú.
 
+En una app de Expo, en vez de hosting, arma un build de EAS (`demo` con los
+datos de prueba o `production` contra la API), después de revisar `eas.json`
+con `fabrica-eas-check`. Tú creas la cuenta de Expo, corres `eas login` y el
+primer build, y pruebas la app en el teléfono con la lista que te da. El link
+queda en `factory.json` → `distribution`.
+
 Una prueba que nombra `/src/main.ts` falla contra producción, porque ahí el
 script compilado se llama `/assets/index-*.js`. Es normal, y la skill lo
 dice así.
