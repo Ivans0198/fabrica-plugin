@@ -54,10 +54,36 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       total: ${{ steps.plan.outputs.total }}
+      # Un PR que solo cambia documentación no corre el emulador
+      # (truckconnect-mobile #179, 2026-12-04). En main corre siempre: deja
+      # la caché.
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # El merge del PR y su padre, la rama base: el diff es lo que cambia el PR.
+          fetch-depth: 2
+      - name: Trae el plugin fabrica
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.fabrica_repo }}
+          ref: ${{ inputs.fabrica_ref }}
+          path: .fabrica-plugin
+          token: ${{ secrets.FABRICA_PLUGIN_TOKEN || github.token }}
+          persist-credentials: false
+      - id: changes
+        name: ¿Solo documentación?
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ] \
+            && git diff --name-only HEAD^1 HEAD | bash .fabrica-plugin/plugins/fabrica/scripts/docs-only.sh; then
+            docs_only=true
+            echo "Solo cambia documentación: el emulador no corre." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
       - id: plan
         name: Reparte los flows en tandas
         run: |
@@ -77,6 +103,7 @@ jobs:
 
   android:
     needs: plan
+    if: needs.plan.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     strategy:
       # Una tanda roja no corta las demás: se ven todos los flows rotos.

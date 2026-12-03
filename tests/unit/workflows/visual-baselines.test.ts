@@ -251,3 +251,33 @@ describe("gate visual en main", () => {
     expect(accept?.permissions?.["pull-requests"]).toBe("write");
   });
 });
+
+// truckconnect-mobile #179: un PR que solo cambiaba un .md comparó todas
+// las capturas (2026-12-04).
+describe("visual-baselines.yml en un PR de documentación", () => {
+  it("un job changes lo detecta y compare no corre", () => {
+    const wf = parseWorkflow();
+    const changes = wf.jobs.changes as WorkflowJob & {
+      outputs?: Record<string, string>;
+    };
+    const run = changes.steps.map((s) => s.run ?? "").join("\n");
+    const checkout = changes.steps.find((s) =>
+      s.uses?.startsWith("actions/checkout@"),
+    )!;
+
+    expect(changes.outputs?.docs_only).toBeDefined();
+    expect(checkout.with?.["fetch-depth"]).toBe(2);
+    expect(run).toContain("docs-only.sh");
+    expect(run).toContain("pull_request");
+    expect(wf.jobs.compare!.needs).toContain("changes");
+    expect(String(wf.jobs.compare!.if)).toContain(
+      "needs.changes.outputs.docs_only != 'true'",
+    );
+  });
+
+  it("aceptar capturas a mano sigue sin depender de changes", () => {
+    const accept = parseWorkflow().jobs.accept!;
+
+    expect(accept.needs ?? []).not.toContain("changes");
+  });
+});

@@ -55,8 +55,44 @@ permissions:
   contents: read
 
 jobs:
-  compare:
+  # Un PR que solo cambia documentación no compara capturas
+  # (truckconnect-mobile #179, 2026-12-04).
+  changes:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # El merge del PR y su padre, la rama base: el diff es lo que cambia el PR.
+          fetch-depth: 2
+      - name: Trae el plugin fabrica
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.fabrica_repo }}
+          ref: ${{ inputs.fabrica_ref }}
+          path: .fabrica-plugin
+          token: ${{ secrets.FABRICA_PLUGIN_TOKEN || github.token }}
+          persist-credentials: false
+      - id: changes
+        name: ¿Solo documentación?
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ] \
+            && git diff --name-only HEAD^1 HEAD | bash .fabrica-plugin/plugins/fabrica/scripts/docs-only.sh; then
+            docs_only=true
+            echo "Solo cambia documentación: no se comparan las capturas." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+  compare:
+    needs: changes
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
