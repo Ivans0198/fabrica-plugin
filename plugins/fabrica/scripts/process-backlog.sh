@@ -359,7 +359,7 @@ main() {
 
     if ! run_worker "$N"; then
       echo "❌ No pude preparar el worktree de #$N; la marco needs-human"
-      flag_needs_human "$N" "No pude preparar el worktree \`$(worktree_dir_for "$N")\`: perdió su registro de git y no se pudo reparar. Revísalo a mano y devuelve la issue a la cola."
+      flag_needs_human "$N" "🤖 **No pude preparar el worktree** \`$(worktree_dir_for "$N")\`: perdió su registro de git y no se pudo reparar. Revísalo a mano y devuelve la issue a la cola."
       PROCESSED=$((PROCESSED + 1))
       continue
     fi

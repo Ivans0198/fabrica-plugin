@@ -300,6 +300,32 @@ pr_feedback() {  # issue number
       end' <<<"$view" 2>/dev/null || true
 }
 
+# Lo que una persona pidió en la issue después del último commit de impl-N.
+# Una issue retomada de needs-human sin PR solo tiene ahí el pedido
+# (truckconnect-mobile #158). Sin rama impl-N la issue es nueva: su cuerpo ya
+# es el pedido. No cuenta a los bots ni los avisos de la fábrica (empiezan
+# con 🤖).
+issue_feedback() {  # issue number
+  local n="$1" since view ref
+  for ref in "impl-$n" "origin/impl-$n"; do
+    since=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$ref" 2>/dev/null) && break
+  done
+  [ -n "$since" ] || return 0
+  view=$(gh issue view "$n" --json comments 2>/dev/null) || return 0
+  jq -r --arg n "$n" --arg since "$since" '
+    def bot: test("\\[bot\\]$|^(github-actions|claude|app/.*)$");
+    [ .comments[]?
+      | select(.createdAt > $since
+          and ((.author.login // "") | bot | not)
+          and ((.body // "") | startswith("🤖") | not)) ]
+    | sort_by(.createdAt)
+    | if length == 0 then empty else
+        "📝 La issue #\($n) tiene pedidos posteriores al último commit de impl-\($n): atiéndelos antes de dar la issue por hecha.",
+        "",
+        (.[] | "— \(.author.login):\n\(.body)\n")
+      end' <<<"$view" 2>/dev/null || true
+}
+
 # Mergea el PR abierto de impl-N cuando pasan sus checks, solo si la issue
 # tiene la etiqueta auto-merge. Lo llaman fabrica-backlog y la nube después
 # del agente, nunca el worker: hooks/worker-guard.sh le bloquea `gh pr merge`.

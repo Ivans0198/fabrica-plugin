@@ -63,6 +63,7 @@ case "${1:-}" in
     # base había cambiado mientras tanto.
     if [ "${FABRICA_CLAIMED:-}" = "$n" ] && [ -d "$(worktree_dir_for "$n")" ]; then
       echo "#$n ya la reclamó fabrica-backlog; su worktree está listo." >&2
+      issue_feedback "$n" >&2
       pr_feedback "$n" >&2
       echo "$ROOT/$(worktree_dir_for "$n")"
       exit 0
@@ -79,6 +80,7 @@ case "${1:-}" in
       # El runner es desechable y no tiene EnterWorktree: rama en el lugar.
       ensure_branch_in_place "$n" >&2
       rm -f .factory/state/stop-gate-count .factory/gate-gave-up
+      issue_feedback "$n" >&2
       pr_feedback "$n" >&2
       echo "$ROOT"
     else
@@ -88,6 +90,7 @@ case "${1:-}" in
       copy_env_files "$n"
       [ -z "$fresh" ] || install_worktree_deps "$n"
       reset_gate_state "$n"
+      issue_feedback "$n" >&2
       pr_feedback "$n" >&2
       echo "$ROOT/$(worktree_dir_for "$n")"
     fi
