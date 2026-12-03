@@ -515,6 +515,13 @@ describe("planeación con Spec Kit", () => {
       expect(read("skills/spec/SKILL.md")).toContain("/fabrica:publish");
     });
 
+    it("el bootstrap de una app de Expo deja eas.json con los perfiles que revisa fabrica-eas-check", () => {
+      const body = read("skills/bootstrap/SKILL.md").replace(/\s+/g, " ");
+
+      expect(body).toContain("fabrica-eas-check");
+      expect(body).toContain("EXPO_PUBLIC_DEMO");
+    });
+
     it("el handoff del bootstrap nombra fabrica:publish", () => {
       expect(read("skills/bootstrap/SKILL.md")).toContain("/fabrica:publish");
     });

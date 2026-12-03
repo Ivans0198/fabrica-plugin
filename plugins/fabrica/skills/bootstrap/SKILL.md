@@ -227,6 +227,15 @@ bloquea cada ticket.
   el job guarda el APK en la caché y solo compila si la huella cambió: un PR
   que solo toca JavaScript pasa de unos 27 minutos a unos 7. El Stop gate no las corre: el emulador no está en
   la máquina del worker.
+- **App de Expo: `eas.json`**. La cáscara lo trae con los perfiles que
+  `/fabrica:publish` usa y `fabrica-eas-check` revisa: `development` (el dev
+  build), `demo` (APK interno con `env.EXPO_PUBLIC_DEMO = "1"`: los datos de
+  prueba arrancan también en un build release, con otro paquete y una marca
+  DEMO visible) y `production` (APK interno, sin el flag, con
+  `env.EXPO_PUBLIC_API_URL` en https cuando la API exista). Los dos últimos
+  con `autoIncrement: true`, y `cli.appVersionSource: "remote"`. Agrega un
+  test que arme el bundle de producción y falle si encuentra los datos de
+  prueba.
 - **`docLang`**: `es` o `en`, el idioma de issues, specs y PRs.
 - **`commitFormat`**: queda en `"conventional"`. Los commits siguen
   Conventional Commits, en inglés aunque `docLang` sea `es`, y el Stop gate y
