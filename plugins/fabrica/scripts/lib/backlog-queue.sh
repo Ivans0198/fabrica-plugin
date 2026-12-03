@@ -429,7 +429,11 @@ ensure_worker_worktree() {  # issue number
   local n="$1" wt_dir branch base
   wt_dir=$(worktree_dir_for "$n")
   branch="impl-$n"
-  [ -d "$wt_dir" ] && return 0
+  if [ -d "$wt_dir" ]; then
+    worktree_registered "$wt_dir" && return 0
+    repair_worker_worktree "$wt_dir" "$branch"
+    return
+  fi
   if git show-ref --verify --quiet "refs/heads/$branch"; then
     git worktree add "$wt_dir" "$branch"
     return
@@ -446,6 +450,47 @@ ensure_worker_worktree() {  # issue number
   else
     git worktree add -b "$branch" "$wt_dir"
   fi
+}
+
+# Un worktree sano es la raíz de su propio checkout. Si perdió su registro en
+# .git/worktrees/, git falla dentro de la carpeta; si perdió su archivo .git,
+# git sube hasta el checkout principal, que la contiene.
+worktree_registered() {  # worktree dir
+  local top
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ "$(cd "$top" && pwd -P)" = "$(cd "$1" && pwd -P)" ]
+}
+
+# La carpeta de un worktree sin registro (truckconnect-mobile impl-129,
+# impl-131 e impl-157): el worker corría sin el plugin, porque Claude Code no
+# encontraba el proyecto principal. `git worktree repair` arregla rutas, pero
+# no recrea un registro borrado. Entonces registra la rama de nuevo sin
+# checkout, le pasa el .git nuevo a la carpeta vieja y rehace el índice desde
+# el último commit: los cambios sin commit quedan como estaban.
+repair_worker_worktree() {  # worktree dir, branch
+  local wt_dir="$1" branch="$2" lost
+  git worktree repair "$wt_dir" > /dev/null 2>&1 || true
+  worktree_registered "$wt_dir" && return 0
+  echo "⚠ El worktree $wt_dir perdió su registro de git; lo vuelvo a registrar en la rama $branch." >&2
+  if ! git show-ref --verify --quiet "refs/heads/$branch"; then
+    echo "❌ No existe la rama $branch: no puedo registrar $wt_dir. Revisa la carpeta a mano." >&2
+    return 1
+  fi
+  lost="$wt_dir.sin-registro"
+  rm -rf "$lost"
+  mv "$wt_dir" "$lost"
+  if ! git worktree add -q --no-checkout "$wt_dir" "$branch" >&2; then
+    rm -rf "$wt_dir"
+    mv "$lost" "$wt_dir"
+    echo "❌ No pude registrar $wt_dir en la rama $branch. Revisa la carpeta a mano." >&2
+    return 1
+  fi
+  rm -rf "$lost/.git"
+  mv "$wt_dir/.git" "$lost/.git"
+  rmdir "$wt_dir"
+  mv "$lost" "$wt_dir"
+  git -C "$wt_dir" reset -q
+  worktree_registered "$wt_dir"
 }
 
 # Un worktree nuevo no trae las dependencias (node_modules y parecidos están

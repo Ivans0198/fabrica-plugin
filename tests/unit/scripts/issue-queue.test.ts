@@ -402,6 +402,70 @@ describe("comandos de la cola", () => {
     TIMEOUT,
   );
 
+  // Tres veces en truckconnect-mobile (impl-129, impl-131, impl-157) la
+  // carpeta del worktree siguió ahí pero su registro en .git/worktrees/ se
+  // perdió: git no la reconocía, Claude Code no encontraba el proyecto y el
+  // worker corría sin el plugin (sin fabrica-* ni el revisor).
+  describe("worktree que perdió su registro", () => {
+    async function brokenWorktree(repo: string): Promise<string> {
+      const worktree = path.join(repo, ".claude/worktrees/impl-5");
+      await git(
+        repo,
+        "git worktree add -q -b impl-5 .claude/worktrees/impl-5 && " +
+          "cd .claude/worktrees/impl-5 && echo cambio >> CLAUDE.md && " +
+          "git commit -qam avance && echo sin-commit >> CLAUDE.md && " +
+          "echo nuevo > nuevo.txt",
+      );
+      await rm(path.join(repo, ".git/worktrees/impl-5"), {
+        recursive: true,
+        force: true,
+      });
+      return worktree;
+    }
+
+    it(
+      "fabrica-claim lo vuelve a registrar sin perder los cambios sin commit",
+      async () => {
+        const { repo, env } = await project();
+        const worktree = await brokenWorktree(repo);
+
+        const { code, stdout, stderr } = await run(["claim", "5"], repo, env);
+
+        expect(code, stderr).toBe(0);
+        expect(stdout.trim().split("\n").pop()).toBe(worktree);
+        expect(stderr).toMatch(/registro/);
+        const branch = await git(worktree, "git branch --show-current");
+        expect(branch.stdout.trim()).toBe("impl-5");
+        const status = await git(worktree, "git status --short");
+        expect(status.stdout.split("\n").filter(Boolean).sort()).toEqual([
+          " M CLAUDE.md",
+          "?? nuevo.txt",
+        ]);
+        const log = await git(worktree, "git log -1 --format=%s");
+        expect(log.stdout.trim()).toBe("avance");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "sin la rama impl-N no la puede registrar: falla y deja la carpeta como estaba",
+      async () => {
+        const { repo, env } = await project();
+        const worktree = await brokenWorktree(repo);
+        await git(repo, "git branch -D impl-5");
+
+        const { code, stderr } = await run(["claim", "5"], repo, env);
+
+        expect(code).not.toBe(0);
+        expect(stderr).toMatch(/impl-5/);
+        expect(await readFile(path.join(worktree, "nuevo.txt"), "utf8")).toBe(
+          "nuevo\n",
+        );
+      },
+      TIMEOUT,
+    );
+  });
+
   // Devuelta a la cola con un pedido en el PR, el worker vio el PR con
   // Closes #16 y paró en un minuto: "ya estaba implementada"
   // (truckconnect-mobile #16, 2026-11-26).
