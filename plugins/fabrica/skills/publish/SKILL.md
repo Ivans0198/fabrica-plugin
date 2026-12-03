@@ -104,25 +104,40 @@ hace con sus tests. Este skill no los escribe.
 4. **Lo que hace la persona.** Dale los pasos exactos y espera a que
    termine, en su terminal, con `!` delante para que la salida llegue aquí:
    1. Crear la cuenta en expo.dev. Si la app es de una empresa, mejor una
-      organización desde el inicio: el proyecto queda a su nombre.
+      organización desde el inicio, a nombre del negocio: el proyecto, la
+      clave y los builds quedan en ella y no en una cuenta personal.
    2. `! eas login`.
-   3. `! eas init`, si `app.json` (o `app.config.*`) no tiene
-      `extra.eas.projectId`. Escribe el `projectId` y el `owner`: ese cambio
-      va en una rama `publicar` y por PR.
-   4. El primer build de cada paquete lo corre ella, interactivo:
-      `! eas build -p android --profile <perfil>`. Ese build genera la clave
-      de firma (el keystore) y la guarda en EAS. Pídele que la respalde
-      después con `eas credentials` en su gestor de contraseñas: sin esa
-      clave, ninguna versión futura se instala encima de la que tienen los
-      teléfonos.
+      Después corre tú `eas whoami`: la organización que nombró la persona
+      tiene que estar en **Accounts**. Si no está, para: entró con otro
+      usuario, o ese usuario no es miembro de la organización. No crees el
+      proyecto en la cuenta personal sin preguntarle.
       Nunca pidas ni escribas en el chat un `EXPO_TOKEN`, una contraseña ni la
       clave.
-5. **Los builds siguientes.** Con la clave ya en EAS, puedes lanzarlos tú:
-   `eas build -p android --profile <perfil> --non-interactive`. Avísale antes
-   que sale a internet y sube el repo de trabajo: el árbol tiene que estar
-   limpio y en la rama base actualizada. Al terminar, EAS da el link de
-   instalación.
-6. **La prueba en el teléfono.** No hay `curl` que la reemplace: la persona
+5. **El proyecto en EAS.** Si la config no tiene `extra.eas.projectId`, en
+   una rama `publicar`: pon `owner` con la organización y corre
+   `eas init --non-interactive --force`. Con `app.json`, `eas init` escribe
+   el `owner` y el `projectId` solo. Con `app.config.*` (config dinámica) no
+   puede: crea el proyecto e imprime el `projectId`, y tú lo agregas a mano
+   como `extra.eas.projectId`. Comprueba con `eas project:info` y con
+   `npx expo config --json` en cada perfil, y abre el PR. El build sale de la
+   rama base: espera a que se mergee.
+6. **El build.** Avísale antes que sale a internet y sube el repo de
+   trabajo: el árbol tiene que estar limpio y en la rama base actualizada.
+   `eas build -p android --profile <perfil> --non-interactive --no-wait`.
+   El primero de cada paquete genera la clave de firma (el keystore) y la
+   guarda en EAS, sin preguntar. Sigue el build con
+   `eas build:view <id> --json` hasta `FINISHED`. El link para instalar es
+   la página del build
+   (`https://expo.dev/accounts/<owner>/projects/<slug>/builds/<id>`, con su
+   QR), no el `.apk` de `artifacts.buildUrl`.
+7. **El respaldo de la clave.** Sin ella, ninguna versión futura se instala
+   encima de la que tienen los teléfonos. La persona la descarga con
+   `eas credentials -p android` (perfil, **Keystore**, **Download**) desde
+   una carpeta fuera del repo: el comando deja el `.jks` donde se corre, y
+   si ya hay uno renombra el viejo a `_OLD_N` en vez de pisarlo. Va con las
+   tres contraseñas que muestra a su gestor de contraseñas. Si quedó un
+   `.jks` en el proyecto, sácalo antes de cualquier commit.
+8. **La prueba en el teléfono.** No hay `curl` que la reemplace: la persona
    instala la app desde el link (en Android, permitir instalar desde esa
    fuente) y recorre la lista. Ármala desde la spec y el plan maestro, y
    siempre con estos puntos:
@@ -136,14 +151,16 @@ hace con sus tests. Este skill no los escribe.
    - lo que el traspaso de la última épica dejó sin verificar.
      Lo que el build `demo` no puede probar (la API real, las subidas, el GPS
      mandando posiciones), dilo así y déjalo para el build `production`.
-7. **Guarda el link.** En una rama `publicar`, `factory.json` →
+9. **Guarda el link.** En una rama `publicar`, `factory.json` →
    `distribution`: `{ "kind": "eas", "profile": "<perfil>", "installUrl":
-"<link>" }`, y una línea en el `README.md` con cómo instalarla. Commit y
-   PR; el merge es de la persona. Anota en el PR lo que no se probó en el
+"<página del build>" }`, y `docs/distribucion.md` con el proyecto de EAS,
+   los perfiles, el build actual con su link, cómo instalarlo, cómo armar
+   uno nuevo, dónde está la clave y qué falta para producción. Commit y PR;
+   el merge es de la persona. Anota en el PR lo que no se probó en el
    teléfono.
-8. **Resume:** el link, el perfil, qué se probó en el teléfono y qué no, y
-   que cada versión nueva es otro `eas build` (el número de versión sube
-   solo). Si el proyecto usa `expo-updates`, un arreglo de JS sale con
-   `eas update --channel <perfil> --environment <perfil>`: sin
-   `--environment`, `eas update` toma las variables de la máquina local y
-   puede mandarles a los usuarios la URL de localhost o los datos de prueba.
+10. **Resume:** el link, el perfil, qué se probó en el teléfono y qué no, y
+    que cada versión nueva es otro `eas build` (el número de versión sube
+    solo). Si el proyecto usa `expo-updates`, un arreglo de JS sale con
+    `eas update --channel <perfil> --environment <perfil>`: sin
+    `--environment`, `eas update` toma las variables de la máquina local y
+    puede mandarles a los usuarios la URL de localhost o los datos de prueba.

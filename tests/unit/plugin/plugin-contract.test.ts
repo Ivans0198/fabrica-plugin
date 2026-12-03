@@ -511,6 +511,22 @@ describe("planeación con Spec Kit", () => {
       expect(body).toMatch(/en el teléfono/);
     });
 
+    // El primer build de truckconnect-mobile (2026-12-04): EAS creó la clave
+    // sin preguntar, `eas init` no pudo escribir en app.config.ts, la sesión
+    // no veía la organización que nombró la persona, y la descarga de la
+    // clave cayó dentro del repo.
+    it("fabrica:publish con EAS: organización verificada, config dinámica, primer build, clave fuera del repo y link de la página", () => {
+      const body = read("skills/publish/SKILL.md").replace(/\s+/g, " ");
+
+      expect(body).toContain("eas whoami");
+      expect(body).toContain("extra.eas.projectId");
+      expect(body).toMatch(/--non-interactive/);
+      expect(body).not.toMatch(/primer build de cada paquete lo corre ella/);
+      expect(body).toMatch(/fuera del repo/);
+      expect(body).toContain("/builds/");
+      expect(body).toContain("docs/distribucion.md");
+    });
+
     it("la spec no hace de la publicación una épica, la manda a fabrica:publish", () => {
       expect(read("skills/spec/SKILL.md")).toContain("/fabrica:publish");
     });

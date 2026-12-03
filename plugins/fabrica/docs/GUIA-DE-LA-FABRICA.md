@@ -314,9 +314,11 @@ vista previa.
 En una app de Expo (`stack: expo-rn`) no hay hosting: publica un build de EAS
 que instalas en el teléfono desde un link. `fabrica-eas-check` revisa antes
 `eas.json`. El perfil `demo` trae los datos de prueba, para probar sin la API;
-`production` apunta a la API publicada. La cuenta de Expo, `eas login` y el
-primer build, que genera la clave de firma, son tuyos. El link queda en
-`factory.json` → `distribution`.
+`production` apunta a la API publicada. La cuenta de Expo (mejor una organización)
+y `eas login` son tuyos; el build lo lanza Claude, y EAS genera y guarda la
+clave de firma. Tú la respaldas con `eas credentials`, desde una carpeta
+fuera del repo. El link queda en `factory.json` → `distribution` y en
+`docs/distribucion.md`.
 
 ### Paso 5: Repetir
 
