@@ -626,6 +626,11 @@ nuevo al PR cancela la corrida anterior. Si falla, el artefacto `android-e2e` tr
 Metro, el logcat y las capturas de Maestro. Sin esas claves el job no corre
 nada. No reemplaza al teléfono real.
 
+**Un PR que solo cambia documentación** (`*.md`, `*.mdx`, `*.txt`, `LICENSE`)
+no corre el emulador ni compara capturas: esos jobs salen como saltados y el
+PR queda en verde en un par de minutos, con lint, tipos y tests. En `main`
+corren siempre.
+
 **Las capturas propias pasan por ti.** Cada historia con UI cambia las
 capturas de `tests/ui.spec.ts-snapshots/`. El worker no las regenera y el
 Stop gate no las compara (corre el e2e con `FABRICA_IGNORE_SNAPSHOTS=1`).

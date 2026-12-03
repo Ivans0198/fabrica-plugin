@@ -288,6 +288,25 @@ describe("android-e2e.yml", () => {
       );
     });
 
+    // truckconnect-mobile #179: un PR que solo cambiaba un .md corrió tres
+    // emuladores (2026-12-04).
+    it("en un PR que solo cambia documentación, plan lo detecta y android no corre", () => {
+      const wf = parse(WORKFLOW);
+      const plan = wf.jobs.plan!;
+      const run = plan.steps.map((s) => s.run ?? "").join("\n");
+      const checkout = plan.steps.find((s) =>
+        s.uses?.startsWith("actions/checkout@"),
+      )!;
+
+      expect(plan.outputs?.docs_only).toBeDefined();
+      expect(checkout.with?.["fetch-depth"]).toBe(2);
+      expect(run).toContain("docs-only.sh");
+      expect(run).toContain("pull_request");
+      expect(String((wf.jobs.android as Job & { if?: string }).if)).toContain(
+        "needs.plan.outputs.docs_only != 'true'",
+      );
+    });
+
     it("cada tanda sube sus logs con su propio nombre", () => {
       const upload = steps().find((s) =>
         s.uses?.startsWith("actions/upload-artifact@"),
