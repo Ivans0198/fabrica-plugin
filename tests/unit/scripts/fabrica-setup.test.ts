@@ -210,6 +210,28 @@ describe("fabrica-setup init", () => {
     TIMEOUT,
   );
 
+  // truckconnect-mobile (2026-12-04): `eas credentials` descargó la clave de
+  // firma en la raíz del proyecto, sin ignorar, en un repo público y en una
+  // carpeta que los workers del contenedor leen.
+  it(
+    "ignora las claves de firma de Android y no deja leerlas",
+    () => {
+      const dir = gitRepo();
+
+      setup(dir, ["init"]);
+
+      expect(isIgnored(dir, "@acme__app.jks")).toBe(true);
+      expect(isIgnored(dir, "android/app/release.keystore")).toBe(true);
+      const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+        permissions: { deny: string[] };
+      };
+      expect(settings.permissions.deny).toEqual(
+        expect.arrayContaining(["Read(**/*.jks)", "Read(**/*.keystore)"]),
+      );
+    },
+    TIMEOUT,
+  );
+
   it(
     "escribe los permisos del proyecto sin hooks propios, que ahora trae el plugin",
     () => {
@@ -1200,6 +1222,39 @@ describe("fabrica-setup y la atribución de los commits", () => {
           }
         ).permissions.allow,
       ).toEqual(["Bash(make:*)", "Bash(fabrica-epic:*)"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "refresh le suma a un proyecto de 0.5.35 el bloqueo de las claves de firma",
+    () => {
+      const dir = gitRepo();
+      setup(dir, ["init"]);
+      writeFileSync(path.join(dir, ".factory/version"), "0.5.35\n");
+      writeSettings(dir, {
+        attribution: SIN_ATRIBUCION,
+        permissions: { allow: ["Bash(make:*)"], deny: ["Read(**/.env)"] },
+      });
+      writeFileSync(
+        path.join(dir, ".gitignore"),
+        "node_modules/\n.factory/*\n!.factory/rules/\n!.factory/version\n!.factory/manifest.json\n",
+      );
+
+      const { code, out } = setup(dir, ["refresh"]);
+
+      expect(code, out).toBe(0);
+      const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+        permissions: { allow: string[]; deny: string[] };
+      };
+      expect(settings.permissions.deny).toEqual([
+        "Read(**/.env)",
+        "Read(**/*.jks)",
+        "Read(**/*.keystore)",
+      ]);
+      expect(settings.permissions.allow).toEqual(["Bash(make:*)"]);
+      expect(isIgnored(dir, "@acme__app.jks")).toBe(true);
+      expect(isIgnored(dir, "release.keystore")).toBe(true);
     },
     TIMEOUT,
   );

@@ -19,6 +19,8 @@
       "Read(**/.env.test)",
       "Read(**/secrets/**)",
       "Read(**/*.pem)",
+      "Read(**/*.jks)",
+      "Read(**/*.keystore)",
       "Bash(sudo *)",
       "Bash(curl * | *)",
       "Bash(wget * | *)",
