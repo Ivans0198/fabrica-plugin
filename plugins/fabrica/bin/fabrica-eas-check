@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Revisa eas.json antes de un build de EAS. Uso: fabrica-eas-check [perfil]
+exec bash "$(dirname "$(readlink -f "$0")")/../scripts/eas-check.sh" "$@"

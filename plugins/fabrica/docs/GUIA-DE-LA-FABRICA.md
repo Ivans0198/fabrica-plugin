@@ -311,6 +311,13 @@ producción, la guarda en `factory.json` → `prodUrl` y abre un PR con ella.
 Se hace una vez: después, cada push a `main` publica solo y cada PR trae su
 vista previa.
 
+En una app de Expo (`stack: expo-rn`) no hay hosting: publica un build de EAS
+que instalas en el teléfono desde un link. `fabrica-eas-check` revisa antes
+`eas.json`. El perfil `demo` trae los datos de prueba, para probar sin la API;
+`production` apunta a la API publicada. La cuenta de Expo, `eas login` y el
+primer build, que genera la clave de firma, son tuyos. El link queda en
+`factory.json` → `distribution`.
+
 ### Paso 5: Repetir
 
 ¿Quedan tareas? Vuelve a correr `/fabrica:backlog` (Paso 3). ¿Se acabaron? Tu

@@ -493,8 +493,33 @@ describe("planeación con Spec Kit", () => {
       expect(body).toMatch(/secret/i);
     });
 
+    // truckconnect-mobile (2026-12-03): publish solo sabía de Vercel, y una
+    // app de Expo se entrega con un build de EAS que se instala en el
+    // teléfono.
+    it("fabrica:publish entrega una app de Expo con EAS: chequeo, demo, cuenta de la persona y lista en el teléfono", () => {
+      const body = read("skills/publish/SKILL.md").replace(/\s+/g, " ");
+
+      expect(body).toContain("expo-rn");
+      expect(body).toContain("fabrica-eas-check");
+      expect(body).toContain("eas login");
+      expect(body).toMatch(/keystore/);
+      expect(body).toContain("EXPO_PUBLIC_DEMO");
+      expect(body).toContain("eas env:create");
+      expect(body).toContain("distribution");
+      expect(body).toContain("installUrl");
+      expect(body).toMatch(/--environment/);
+      expect(body).toMatch(/en el teléfono/);
+    });
+
     it("la spec no hace de la publicación una épica, la manda a fabrica:publish", () => {
       expect(read("skills/spec/SKILL.md")).toContain("/fabrica:publish");
+    });
+
+    it("el bootstrap de una app de Expo deja eas.json con los perfiles que revisa fabrica-eas-check", () => {
+      const body = read("skills/bootstrap/SKILL.md").replace(/\s+/g, " ");
+
+      expect(body).toContain("fabrica-eas-check");
+      expect(body).toContain("EXPO_PUBLIC_DEMO");
     });
 
     it("el handoff del bootstrap nombra fabrica:publish", () => {

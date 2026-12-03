@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Revisa el eas.json de una app de Expo antes de un build de /fabrica:publish.
+#
+#   eas-check.sh [perfil]
+#
+# Sin perfil revisa todos los de build.*, salvo development. Lo que exige:
+#   - cli.appVersionSource "remote", y autoIncrement en cada perfil: con el
+#     mismo versionCode, Android no deja instalar el build nuevo encima;
+#   - android.buildType "apk" en los perfiles internal: un AAB solo lo
+#     instala Play Store;
+#   - el perfil demo trae EXPO_PUBLIC_DEMO=1 (los datos de prueba adentro);
+#     ningún otro lo trae;
+#   - los demás perfiles apuntan EXPO_PUBLIC_API_URL a https y no a la
+#     máquina local (localhost, 127.*, 10.0.2.2);
+#   - ninguna variable de env tiene nombre de secreto: eas.json se commitea
+#     y EXPO_PUBLIC_* queda dentro del APK. Los secretos van con
+#     `eas env:create`, que corre la persona.
+# Resuelve "extends" entre perfiles.
+#
+# Sale con 0 si todo cumple, 1 con la lista de problemas, 64 si el uso está mal.
+
+set -euo pipefail
+
+[ "$#" -le 1 ] || { sed -n '4p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 64; }
+profile="${1:-}"
+
+command -v jq >/dev/null || { echo "❌ Falta jq" >&2; exit 1; }
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
+eas="$top/eas.json"
+[ -f "$eas" ] || {
+  echo "❌ No hay eas.json en $top. Créalo con los perfiles demo y production (ver /fabrica:publish)." >&2
+  exit 1
+}
+jq -e . "$eas" > /dev/null 2>&1 || { echo "❌ eas.json no es JSON válido" >&2; exit 1; }
+
+if [ -n "$profile" ]; then
+  jq -e --arg p "$profile" '.build[$p] != null' "$eas" > /dev/null || {
+    echo "❌ eas.json no tiene el perfil \"$profile\" en build." >&2
+    exit 1
+  }
+  profiles="$profile"
+else
+  profiles=$(jq -r '.build // {} | keys[] | select(. != "development")' "$eas")
+fi
+
+problems=$(jq -r --arg list "$profiles" '
+  def resolved($name; $seen):
+    (.build[$name] // {}) as $p
+    | if ($p.extends // null) != null and ($seen | index($p.extends) | not)
+      then resolved($p.extends; $seen + [$name]) * ($p | del(.extends))
+      else $p | del(.extends) end;
+  def local_url: test("^https?://(localhost|127\\.|10\\.0\\.2\\.2|0\\.0\\.0\\.0)");
+  . as $root
+  | (if (.cli.appVersionSource // "") != "remote"
+     then "cli.appVersionSource tiene que ser \"remote\": EAS lleva el versionCode y autoIncrement lo sube en cada build."
+     else empty end),
+    ($list | split("\n")[] | select(length > 0) as $name
+     | ($root | resolved($name; [])) as $p
+     | ($p.env // {}) as $env
+     | (if $p.autoIncrement != true
+        then "\($name): falta autoIncrement: true. Con el mismo versionCode, Android no instala el build nuevo encima del anterior."
+        else empty end),
+       (if ($p.distribution // "store") == "internal" and ($p.android.buildType // "") != "apk"
+        then "\($name): distribution internal sin android.buildType \"apk\": un AAB solo lo instala Play Store."
+        else empty end),
+       (if $p.developmentClient == true
+        then "\($name): developmentClient es solo para development; un build para instalar no lo lleva."
+        else empty end),
+       (if $name == "demo" then
+          (if ($env.EXPO_PUBLIC_DEMO // "") != "1"
+           then "demo: falta env.EXPO_PUBLIC_DEMO = \"1\": sin él, el build sale sin los datos de prueba y sin back."
+           else empty end)
+        else
+          (if ($env | has("EXPO_PUBLIC_DEMO"))
+           then "\($name): trae EXPO_PUBLIC_DEMO. Solo el perfil demo lleva los datos de prueba."
+           else empty end),
+          (($env.EXPO_PUBLIC_API_URL // "") as $url
+           | if $url == "" then "\($name): falta env.EXPO_PUBLIC_API_URL con la URL de la API."
+             elif ($url | startswith("https://") | not) then "\($name): EXPO_PUBLIC_API_URL (\($url)) tiene que ser https: un build release no permite HTTP en claro."
+             elif ($url | local_url) then "\($name): EXPO_PUBLIC_API_URL (\($url)) apunta a la máquina local, no a una API publicada."
+             else empty end)
+        end),
+       ($env | keys[]
+        | select(test("SECRET|TOKEN|PASSWORD|PRIVATE|_KEY$"; "i"))
+        | "\($name): env.\(.) parece un secreto. eas.json se commitea y EXPO_PUBLIC_* queda dentro del APK: la persona lo carga con eas env:create.")
+    )
+' "$eas")
+
+if [ -n "$problems" ]; then
+  echo "❌ eas.json no está listo para el build:" >&2
+  printf '%s\n' "$problems" | sed 's/^/  - /' >&2
+  exit 1
+fi
+echo "✅ eas.json listo para: $(printf '%s' "$profiles" | tr '\n' ' ')"
