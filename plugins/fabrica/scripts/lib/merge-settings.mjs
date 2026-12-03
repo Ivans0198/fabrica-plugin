@@ -25,7 +25,13 @@ const RETIRED_ALLOW = ["Bash(git push --force-with-lease:*)"];
 // Permisos que llegaron en una versión: refresh los suma a un proyecto de una
 // versión anterior. Uno que ya estaba en esa versión y el proyecto quitó no
 // vuelve.
-const ADDED_ALLOW = [{ rule: "Bash(fabrica-epic:*)", since: "0.5.24" }];
+const ADDED = [
+  { kind: "allow", rule: "Bash(fabrica-epic:*)", since: "0.5.24" },
+  // Claves de firma de Android: `eas credentials` las descarga donde se
+  // corre, y la carpeta del proyecto la leen los workers (2026-12-04).
+  { kind: "deny", rule: "Read(**/*.jks)", since: "0.5.36" },
+  { kind: "deny", rule: "Read(**/*.keystore)", since: "0.5.36" },
+];
 
 function olderThan(a, b) {
   const pa = a.split(".").map(Number);
@@ -39,13 +45,19 @@ function olderThan(a, b) {
 
 export function addNewAllow(settings, fromVersion) {
   if (!/^\d+(\.\d+)*$/.test(fromVersion ?? "")) return settings;
-  const allow = rules(settings, "allow", "settings.json");
-  const missing = ADDED_ALLOW.filter(
-    ({ rule, since }) => olderThan(fromVersion, since) && !allow.includes(rule),
-  ).map(({ rule }) => rule);
-  if (!missing.length) return settings;
-  const next = structuredClone(settings);
-  (next.permissions ??= {}).allow = [...allow, ...missing];
+  let next = settings;
+  for (const kind of KINDS) {
+    const have = rules(next, kind, "settings.json");
+    const missing = ADDED.filter(
+      (added) =>
+        added.kind === kind &&
+        olderThan(fromVersion, added.since) &&
+        !have.includes(added.rule),
+    ).map(({ rule }) => rule);
+    if (!missing.length) continue;
+    next = structuredClone(next);
+    (next.permissions ??= {})[kind] = [...have, ...missing];
+  }
   return next;
 }
 

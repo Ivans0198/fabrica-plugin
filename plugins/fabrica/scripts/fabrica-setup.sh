@@ -240,7 +240,10 @@ GITIGNORE_BLOCK='# fabrica: de .factory/ se commitean las reglas, la versión y 
 *.fabrica-new
 .specify/
 .specify.tmp.*/
-.claude/worktrees/'
+.claude/worktrees/
+# Claves de firma de Android (eas credentials las descarga donde se corre).
+*.jks
+*.keystore'
 
 ensure_gitignore() {
   local changed=0
@@ -258,7 +261,7 @@ ensure_gitignore() {
   fi
   # Proyectos iniciados antes de que el bloque trajera estas líneas.
   local line
-  for line in '*.fabrica-new' '.specify/' '.specify.tmp.*/' '.claude/worktrees/'; do
+  for line in '*.fabrica-new' '.specify/' '.specify.tmp.*/' '.claude/worktrees/' '*.jks' '*.keystore'; do
     if ! tr -d '\r' < .gitignore | grep -qxF -- "$line"; then
       printf '%s\n' "$line" >> .gitignore
       changed=1
