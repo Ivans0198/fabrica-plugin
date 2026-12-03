@@ -120,7 +120,12 @@ Severities:
   `design-system.md` checklist, any other objective defect from the baseline
   heuristics, or an accessibility failure. Also: text smaller than the
   project's minimum, even when the mockup draws it smaller (the minimum
-  wins); a loading indicator, skeleton or placeholder in a screenshot of a
+  wins); a caption or other secondary text the project exempts from that
+  minimum, below the smallest size `design-system.md` allows for it (12px
+  when it names none); a changed state that lost text the old state had (an
+  explanation sentence, a label, a hint) and the task did not ask to remove:
+  compare its words with the baseline in the `*-snapshots` folder or with
+  the strings removed in the diff; a loading indicator, skeleton or placeholder in a screenshot of a
   loaded state; a fixed text that is false in the state shown (it mentions
   something not captured yet, says "done" while it is pending); a new visible
   state, or a section below the first screen, that no screenshot of the

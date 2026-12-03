@@ -39,6 +39,11 @@ planeación se hace en una sesión interactiva y para.
      Foundational, o que una historia dependa de la otra en "Dependencies &
      Execution Order". `fabrica-create-issues` rechaza dos issues en paralelo
      que nombran el mismo archivo en sus tareas;
+   - una historia que amplía un archivo de Foundational (un componente
+     compartido que necesita una prop nueva, un texto más en la lista de
+     mensajes, un helper de tests) nombra ese archivo en su tarea. Si no lo
+     nombra, el chequeo de arriba no ve el choque y los PRs en paralelo
+     chocan igual. Mejor todavía: esa ampliación va en Foundational;
    - ninguna historia es tan grande que su issue sería de tamaño L, ni pasa
      de 12 tareas. Si lo es, pártela en la spec y vuelve a generar las
      tareas. Setup y Foundational sí pueden pasar de 12: `fabrica:issues` las

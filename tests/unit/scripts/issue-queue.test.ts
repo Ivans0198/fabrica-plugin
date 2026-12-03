@@ -90,6 +90,7 @@ case "$1 $2" in
   "issue view")
     n="$3"; shift 3
     case "$*" in
+      *comments*) echo "\${FAKE_ISSUE_VIEW_JSON:-{\}}" ;;
       *labels*) var="FAKE_LABELS_$n"; for l in \${!var:-}; do echo "$l"; done ;;
       *assignees*) echo "\${FAKE_OTHERS:-0}" ;;
       *state*) var="FAKE_STATE_$n"; echo "\${!var:-OPEN}" ;;
@@ -402,9 +403,149 @@ describe("comandos de la cola", () => {
     TIMEOUT,
   );
 
+  // Tres veces en truckconnect-mobile (impl-129, impl-131, impl-157) la
+  // carpeta del worktree siguió ahí pero su registro en .git/worktrees/ se
+  // perdió: git no la reconocía, Claude Code no encontraba el proyecto y el
+  // worker corría sin el plugin (sin fabrica-* ni el revisor).
+  describe("worktree que perdió su registro", () => {
+    async function brokenWorktree(repo: string): Promise<string> {
+      const worktree = path.join(repo, ".claude/worktrees/impl-5");
+      await git(
+        repo,
+        "git worktree add -q -b impl-5 .claude/worktrees/impl-5 && " +
+          "cd .claude/worktrees/impl-5 && echo cambio >> CLAUDE.md && " +
+          "git commit -qam avance && echo sin-commit >> CLAUDE.md && " +
+          "echo nuevo > nuevo.txt",
+      );
+      await rm(path.join(repo, ".git/worktrees/impl-5"), {
+        recursive: true,
+        force: true,
+      });
+      return worktree;
+    }
+
+    it(
+      "fabrica-claim lo vuelve a registrar sin perder los cambios sin commit",
+      async () => {
+        const { repo, env } = await project();
+        const worktree = await brokenWorktree(repo);
+
+        const { code, stdout, stderr } = await run(["claim", "5"], repo, env);
+
+        expect(code, stderr).toBe(0);
+        expect(stdout.trim().split("\n").pop()).toBe(worktree);
+        expect(stderr).toMatch(/registro/);
+        const branch = await git(worktree, "git branch --show-current");
+        expect(branch.stdout.trim()).toBe("impl-5");
+        const status = await git(worktree, "git status --short");
+        expect(status.stdout.split("\n").filter(Boolean).sort()).toEqual([
+          " M CLAUDE.md",
+          "?? nuevo.txt",
+        ]);
+        const log = await git(worktree, "git log -1 --format=%s");
+        expect(log.stdout.trim()).toBe("avance");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "sin la rama impl-N no la puede registrar: falla y deja la carpeta como estaba",
+      async () => {
+        const { repo, env } = await project();
+        const worktree = await brokenWorktree(repo);
+        await git(repo, "git branch -D impl-5");
+
+        const { code, stderr } = await run(["claim", "5"], repo, env);
+
+        expect(code).not.toBe(0);
+        expect(stderr).toMatch(/impl-5/);
+        expect(await readFile(path.join(worktree, "nuevo.txt"), "utf8")).toBe(
+          "nuevo\n",
+        );
+      },
+      TIMEOUT,
+    );
+  });
+
   // Devuelta a la cola con un pedido en el PR, el worker vio el PR con
   // Closes #16 y paró en un minuto: "ya estaba implementada"
   // (truckconnect-mobile #16, 2026-11-26).
+  // Retomada de needs-human sin PR, el worker no vio lo que la persona pidió
+  // en la issue: solo leía los comentarios del PR (truckconnect-mobile #158,
+  // 2026-12-02). Hubo que abrir el PR a mano para pedírselo ahí.
+  describe("lo pedido en la issue", () => {
+    const ISSUE_VIEW = JSON.stringify({
+      comments: [
+        {
+          createdAt: "2026-11-26T10:30:00Z",
+          author: { login: "ivan" },
+          body: "viejo, de antes del último commit",
+        },
+        {
+          createdAt: "2026-11-26T12:00:00Z",
+          author: { login: "ivan" },
+          body: "Falta el 401 en la fila del login",
+        },
+        {
+          createdAt: "2026-11-26T12:05:00Z",
+          author: { login: "ivan" },
+          body: "🤖 **Necesita a una persona.** tres rondas",
+        },
+        {
+          createdAt: "2026-11-26T12:06:00Z",
+          author: { login: "github-actions" },
+          body: "etiquetas limpiadas",
+        },
+      ],
+    });
+
+    async function branchWithCommit(repo: string): Promise<void> {
+      await git(
+        repo,
+        "git worktree add -q -b impl-5 .claude/worktrees/impl-5 && cd .claude/worktrees/impl-5 && " +
+          "GIT_COMMITTER_DATE=2026-11-26T11:00:00Z git commit -q --allow-empty -m avance",
+      );
+    }
+
+    it(
+      "el worker ya reclamado ve los comentarios de la issue posteriores al último commit de impl-N",
+      async () => {
+        const { repo, env } = await project();
+        await branchWithCommit(repo);
+
+        const { code, stderr } = await run(["claim", "5"], repo, {
+          ...env,
+          FABRICA_CLAIMED: "5",
+          FAKE_ISSUE_VIEW_JSON: ISSUE_VIEW,
+        });
+
+        expect(code, stderr).toBe(0);
+        expect(stderr).toMatch(/issue #5/);
+        expect(stderr).toContain("Falta el 401 en la fila del login");
+        expect(stderr).not.toContain("viejo, de antes del último commit");
+        expect(stderr).not.toContain("Necesita a una persona");
+        expect(stderr).not.toContain("etiquetas limpiadas");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "sin rama impl-N (issue nueva) no dice nada",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code, stderr } = await run(["claim", "5"], repo, {
+          ...env,
+          FAKE_ISSUE_VIEW_JSON: ISSUE_VIEW,
+        });
+
+        expect(code, stderr).toBe(0);
+        expect(stderr).not.toContain("Falta el 401");
+      },
+      TIMEOUT,
+    );
+  });
+
   describe("lo pedido en el PR abierto", () => {
     const PR_VIEW = JSON.stringify({
       commits: [

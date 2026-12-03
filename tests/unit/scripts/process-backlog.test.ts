@@ -1348,6 +1348,36 @@ describe("rama del worker", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // impl-129, impl-131 e impl-157 de truckconnect-mobile: el worker corrió
+  // en una carpeta que git ya no reconocía, sin el plugin.
+  it(
+    "un worktree sin registro que no se puede reparar no lanza al worker",
+    async () => {
+      workDir = await setupWorkDir();
+      const { binDir, logFile } = await installFakeClaude(workDir);
+      await runBash(
+        "git worktree add -q .claude/worktrees/impl-77 -b impl-77 && rm -rf .git/worktrees/impl-77 && git branch -D impl-77",
+        workDir,
+        process.env,
+      );
+
+      const { code, stderr } = await runBash(
+        'source scripts/process-backlog.sh; if run_worker 77; then wait "$WORKER_PID"; echo lanzado; else echo "no-lanzado $?"; fi',
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          ...WORKER_ENV,
+        },
+      );
+
+      expect(code, stderr).toBe(0);
+      expect(stderr).toMatch(/impl-77/);
+      expect(await readLog(logFile)).toBe("");
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   it(
     "reutiliza una rama impl-N que quedó de una corrida anterior sin su worktree",
     async () => {

@@ -288,7 +288,8 @@ run_worker() {
   local n="$1" wt_dir fresh="" out
   wt_dir=$(worktree_dir_for "$n")
   [ -d "$wt_dir" ] || fresh=1
-  ensure_worker_worktree "$n"
+  # Sin un worktree registrado, el worker corre sin el plugin: mejor no lanzarlo.
+  ensure_worker_worktree "$n" || return 1
   copy_env_files "$n"
   [ -z "$fresh" ] || install_worktree_deps "$n"
   reset_gate_state "$n"
@@ -356,7 +357,12 @@ main() {
     START_LABELS=$(gh issue view "$N" --json labels -q '.labels[].name' 2>/dev/null || true)
     mark_in_progress "$N"
 
-    run_worker "$N"
+    if ! run_worker "$N"; then
+      echo "❌ No pude preparar el worktree de #$N; la marco needs-human"
+      flag_needs_human "$N" "🤖 **No pude preparar el worktree** \`$(worktree_dir_for "$N")\`: perdió su registro de git y no se pudo reparar. Revísalo a mano y devuelve la issue a la cola."
+      PROCESSED=$((PROCESSED + 1))
+      continue
+    fi
     WORKER_LAUNCHED=1
 
     # Heartbeat: while the worker runs, print elapsed time + latest commit on its

@@ -299,6 +299,28 @@ describe("planeación con Spec Kit", () => {
     expect(dod).toContain("Capturas para revisar");
   });
 
+  // truckconnect-mobile E7: el PR decía "no confirmé la causa" de una
+  // captura cambiada sin haberla abierto (#164), y dos historias en paralelo
+  // ampliaron el mismo componente de Foundational y chocaron (#166).
+  it("el worker abre las capturas que cambian y avisa los archivos compartidos que toca", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+    const dod = rules.slice(
+      rules.indexOf("## Definition of Done"),
+      rules.indexOf("### Apps with sign-in"),
+    );
+    const pr = rules.slice(rules.indexOf("7. **PR**"), rules.indexOf("8. **"));
+
+    expect(dod).toMatch(/-expected\.png.*-actual\.png/);
+    expect(dod).toMatch(/never write that you did not confirm the cause/);
+    expect(pr).toMatch(/Shared files changed/);
+  });
+
+  it("tasks pide nombrar el componente compartido que una historia amplía", () => {
+    const body = read("skills/tasks/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/amplía un archivo de Foundational/);
+  });
+
   it("el worker espera y lee los checks del PR antes de terminar", () => {
     const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
     const pr = rules.slice(rules.indexOf("7. **PR**"), rules.indexOf("8. **"));

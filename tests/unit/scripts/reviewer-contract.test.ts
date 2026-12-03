@@ -285,4 +285,15 @@ describe("lo que los revisores no pueden dejar pasar", () => {
     expect(major).toMatch(/text that is false/);
     expect(major).toMatch(/below the first screen/);
   });
+
+  // truckconnect-mobile E7: dos historias cambiaron el estado vacío y
+  // perdieron la frase que lo explicaba (#166, #167), y una etiqueta quedó en
+  // 10 px por ser caption (#165).
+  it("el ui-reviewer compara el texto del estado viejo y pone piso a los captions", () => {
+    const major = severity(UI_REVIEWER, "Major");
+
+    expect(major).toMatch(/text the old state had/);
+    expect(major).toMatch(/caption/);
+    expect(major).toMatch(/12px/);
+  });
 });
