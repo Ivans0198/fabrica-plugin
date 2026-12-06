@@ -382,18 +382,19 @@ automerge_issue() {  # issue number
 # motivo en AUTOMERGE_WHY. Los lee como JSON: el código de salida de
 # `gh pr checks` es 1 tanto para un check rojo como para un error al leerlos
 # (sin `checks: read`, en la nube, fabrica-prueba #39), y esos no son lo
-# mismo. Un PR recién abierto puede no tener checks todavía: eso cuenta como
-# pendiente hasta el plazo.
+# mismo. Un PR recién abierto puede no tener checks todavía, o solo los
+# saltados de otro push: eso cuenta como pendiente hasta el plazo.
 automerge_wait_checks() {  # PR number
-  local pr="$1" out state deadline=$((SECONDS + ${FABRICA_AUTOMERGE_WAIT:-1800}))
+  local pr="$1" out state prev="" deadline=$((SECONDS + ${FABRICA_AUTOMERGE_WAIT:-1800}))
   while :; do
     out=$(gh pr checks "$pr" --json bucket 2>&1)
     if state=$(printf '%s' "$out" | jq -r '
         [.[].bucket] as $b
-        | if ($b | length) == 0 then "none"
+        | [$b[] | select(. != "skipping")] as $run
+        | if ($run | length) == 0 then "none"
           elif any($b[]; . == "fail" or . == "cancel") then "fail"
           elif any($b[]; . == "pending") then "pending"
-          else "pass" end' 2>/dev/null); then
+          else "pass:\($b | length)" end' 2>/dev/null); then
       :
     elif printf '%s' "$out" | grep -q "no checks reported"; then
       state=none
@@ -402,11 +403,21 @@ automerge_wait_checks() {  # PR number
       return 1
     fi
     case "$state" in
-      pass) return 0 ;;
+      pass:*)
+        # Un verde vale si se repite con los mismos checks: un PR recién
+        # abierto muestra primero los que ya existían (un job saltado de
+        # otro push) y los suyos aparecen segundos después
+        # (truckconnect-api #30, 2026-12-07).
+        [ "$state" = "$prev" ] && return 0
+        prev="$state"
+        AUTOMERGE_WHY="sus checks no terminaron en ${FABRICA_AUTOMERGE_WAIT:-1800} s"
+        sleep "${FABRICA_CHECKS_SETTLE:-30}"
+        continue ;;
       fail) AUTOMERGE_WHY="un check falló"; return 1 ;;
       pending) AUTOMERGE_WHY="sus checks no terminaron en ${FABRICA_AUTOMERGE_WAIT:-1800} s" ;;
       none) AUTOMERGE_WHY="el PR no tiene checks: sin ellos no hay nada que confirme que está en verde" ;;
     esac
+    prev=""
     [ "$SECONDS" -lt "$deadline" ] || return 1
     sleep "${FABRICA_AUTOMERGE_INTERVAL:-20}"
   done
