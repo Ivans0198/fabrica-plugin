@@ -320,7 +320,7 @@ body -q .body` → edit → `gh issue edit N --body-file`). A box you cannot bac
    force-push. In a worker, `hooks/worker-guard.sh`
    blocks those commands.
    **Read the PR's checks before you finish.** After the last push, wait for
-   them with `fabrica-check-done N --checks` (it fails while one is red)
+   them with `fabrica-check-done N --checks` (it fails while one is red; `gh pr checks N` lists them)
    and read each result. A red `checks` or
    `android` job is yours: open its log (`gh run view <id> --log-failed`,
    and for `android` the artifact with the Maestro screenshots and logcat
