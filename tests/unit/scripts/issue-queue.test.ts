@@ -118,7 +118,8 @@ case "$1 $2" in
   "pr diff") printf '%s\n' "\${FAKE_DIFF:-}"; exit 0 ;;
   "pr checks")
     # FAKE_CHECKS: lo que contesta cada llamada, en orden (0 pasa, 1 falla,
-    # 8 pendiente, none sin checks, error sin permiso); la última se repite.
+    # 8 pendiente, none sin checks, error sin permiso, skip solo saltados,
+    # 0b pasa con un check más que 0); la última se repite.
     # Con --json, como gh: los checks con su bucket, y el mismo código.
     f="${log}.checks"; i=$(cat "$f" 2>/dev/null || echo 0); echo $((i + 1)) > "$f"
     codes=(\${FAKE_CHECKS:-0}); rc="\${codes[$i]:-\${codes[\${#codes[@]}-1]}}"
@@ -126,6 +127,8 @@ case "$1 $2" in
       none) echo "no checks reported on the 'impl-5' branch" >&2; exit 1 ;;
       error) echo "GraphQL: Resource not accessible by integration (repository.pullRequest.statusCheckRollup)" >&2; exit 1 ;;
       0) echo '[{"bucket":"pass"},{"bucket":"skipping"}]' ;;
+      skip) echo '[{"bucket":"skipping"}]'; rc=0 ;;
+      0b) echo '[{"bucket":"pass"},{"bucket":"pass"},{"bucket":"skipping"}]'; rc=0 ;;
       1) echo '[{"bucket":"pass"},{"bucket":"fail"}]' ;;
       8) echo '[{"bucket":"pass"},{"bucket":"pending"}]' ;;
     esac
@@ -945,6 +948,7 @@ describe("comandos de la cola", () => {
       FAKE_PR_COUNT: "1",
       FAKE_HEAD_PR: "16",
       FABRICA_AUTOMERGE_INTERVAL: "0",
+      FABRICA_CHECKS_SETTLE: "0",
     };
 
     it(
@@ -964,6 +968,64 @@ describe("comandos de la cola", () => {
           .split("\n")
           .filter((l) => l.startsWith("pr checks 16"));
         expect(checks.length).toBeGreaterThanOrEqual(3);
+      },
+      TIMEOUT,
+    );
+
+    // truckconnect-api #30 (2026-12-07): leído un segundo después de abrir
+    // el PR, solo estaba el job saltado de un push anterior. Contó como verde
+    // y la CI del proyecto, que todavía no aparecía, terminó en rojo.
+    it(
+      "no da por verde un PR con solo checks saltados",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code } = await run(["done", "5", "--checks"], repo, {
+          ...env,
+          ...withPr,
+          FABRICA_CHECKS_SETTLE: "0",
+          FAKE_CHECKS: "skip 1",
+        });
+
+        expect(code).toBe(1);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "confirma el verde con una segunda lectura",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code } = await run(["done", "5", "--checks"], repo, {
+          ...env,
+          ...withPr,
+          FABRICA_CHECKS_SETTLE: "0",
+          FAKE_CHECKS: "0 1",
+        });
+
+        expect(code).toBe(1);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "si aparece un check nuevo entre lecturas, vuelve a confirmar",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code } = await run(["done", "5", "--checks"], repo, {
+          ...env,
+          ...withPr,
+          FABRICA_CHECKS_SETTLE: "0",
+          FAKE_CHECKS: "0 0b 0b",
+        });
+
+        expect(code).toBe(0);
+        const checks = (await calls())
+          .split("\n")
+          .filter((l) => l.startsWith("pr checks 16"));
+        expect(checks).toHaveLength(3);
       },
       TIMEOUT,
     );
@@ -1227,6 +1289,7 @@ describe("comandos de la cola", () => {
     const AUTOMERGE_FAST = {
       FABRICA_AUTOMERGE_INTERVAL: "0",
       FABRICA_AUTOMERGE_WAIT: "2",
+      FABRICA_CHECKS_SETTLE: "0",
     };
 
     it(
@@ -1245,7 +1308,8 @@ describe("comandos de la cola", () => {
         expect(code).toBe(0);
         const log = await calls();
         expect(log).toMatch(/pr list --head impl-5/);
-        expect(log.match(/pr checks 12/g)).toHaveLength(3);
+        // El verde se confirma con una segunda lectura.
+        expect(log.match(/pr checks 12/g)).toHaveLength(4);
         expect(log).toMatch(/pr ready 12/);
         expect(log).toMatch(/pr merge 12 --squash/);
         expect(log.indexOf("pr merge")).toBeGreaterThan(
