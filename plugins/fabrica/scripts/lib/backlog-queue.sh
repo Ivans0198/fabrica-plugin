@@ -143,7 +143,9 @@ reconcile_board() {
           continue
         fi
         rm -f "$err"
-        echo "$info" | jq -e '.labels[] | select(.name=="epic")' >/dev/null && continue
+        # Las épicas no se trabajan, y una needs-decision (fabrica:audit)
+        # espera a que la persona decida: moverla a Todo no la encola.
+        echo "$info" | jq -e '.labels[] | select(.name=="epic" or .name=="needs-decision")' >/dev/null && continue
         state=$(echo "$info" | jq -r .state)
         if [ "$state" = "CLOSED" ]; then
           echo "↻ Board dice Todo para #$n (cerrado): reabriendo y encolando"

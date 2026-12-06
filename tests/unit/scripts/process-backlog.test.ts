@@ -631,6 +631,38 @@ describe("reconcile_board", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // fabrica:audit deja las decisiones de negocio como issues needs-decision:
+  // ningún worker las toma hasta que la persona decide, aunque su tarjeta
+  // caiga en Todo por el workflow "Item added".
+  it(
+    "ignora las tarjetas de issues needs-decision",
+    async () => {
+      workDir = await setupWorkDir();
+      await writeProjectConfig(workDir, FULL_STATUS_OPTIONS);
+      const { binDir, logFile } = await installFakeGh(workDir);
+
+      await runBash(
+        "source scripts/process-backlog.sh; reconcile_board",
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          ITEM_LIST_JSON: JSON.stringify({
+            items: [{ status: "Todo", content: { number: 8 } }],
+          }),
+          ISSUE_VIEW_JSON: JSON.stringify({
+            state: "OPEN",
+            labels: [{ name: "needs-decision" }],
+          }),
+        },
+      );
+
+      const log = await readLog(logFile);
+      expect(log).not.toMatch(/issue edit 8/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   it(
     "ignora las tarjetas de epics",
     async () => {
