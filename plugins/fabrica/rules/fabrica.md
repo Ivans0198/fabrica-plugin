@@ -455,7 +455,8 @@ the ones `fabrica:issues` creates, and PR descriptions follow the
 (es | en). When it is missing, or in doubt, match the language of the request.
 Your replies to the person, including the final summary of an issue, use
 `docLang` too: a slash command like `/fabrica:backlog` is not a request
-written in English.
+written in English. Spanish means neutral Spanish with `tú` ("decides",
+"quieres"), never `vos` ("decidís", "querés"), whatever the person writes.
 
 ### House style (applies to everything the factory writes)
 
