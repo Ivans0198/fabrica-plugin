@@ -431,6 +431,7 @@ cmd_refresh() {
   ensure_gitignore
   sync_managed "$version"
   warn_old_devcontainer
+  warn_cycle_permissions
 }
 
 # El stack de factory.json, validado: termina en un nombre de archivo.

@@ -1385,6 +1385,21 @@ describe("fabrica-setup y las reglas que frenan el ciclo", () => {
   );
 
   it(
+    "refresh también las nombra: es cuando la persona actualiza el proyecto",
+    () => {
+      const dir = gitRepo();
+      writeSettings(dir, ASKS);
+      setup(dir, ["init"]);
+
+      const { code, out } = setup(dir, ["refresh"]);
+
+      expect(code, out).toBe(0);
+      expect(out).toContain("Bash(git push:*)");
+    },
+    TIMEOUT,
+  );
+
+  it(
     "con los permisos de la plantilla no avisa nada",
     () => {
       const dir = gitRepo();
