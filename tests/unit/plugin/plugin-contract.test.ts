@@ -586,6 +586,63 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/sizes \+ files \+ dependencies/);
   });
 
+  // fabrica:audit, diseñado el 2026-12-07 con la persona después de la
+  // fase 9: en truckconnect-api la revisión por dominio encontró bugs reales,
+  // pero ninguno traía su test que falla, y los tickets tomaron decisiones
+  // de negocio solos.
+  describe("fabrica:audit", () => {
+    const body = () => read("skills/audit/SKILL.md").replace(/\s+/g, " ");
+
+    it("lo arranca solo una persona y audita un dominio por corrida", () => {
+      const raw = read("skills/audit/SKILL.md");
+      expect(raw).toMatch(/^name: audit$/m);
+      expect(raw).toMatch(/^disable-model-invocation: true$/m);
+      expect(body()).toMatch(/one domain per run/i);
+      expect(body()).toMatch(/at most 10 suspects/i);
+    });
+
+    it("prueba cada sospecha con un test en un worktree que después borra", () => {
+      expect(body()).toContain("git worktree add .claude/worktrees/audit-");
+      expect(body()).toContain("git worktree remove");
+      expect(body()).toMatch(/never commit/i);
+    });
+
+    it("clasifica en confirmado, decisión, difícil de probar y descartado", () => {
+      for (const kind of [
+        "Confirmed",
+        "Decision",
+        "Hard to prove",
+        "Dismissed",
+      ])
+        expect(body()).toContain(kind);
+    });
+
+    it("para en la tabla y crea los tickets con write-ticket, con el test en el cuerpo", () => {
+      expect(body()).toMatch(/wait for explicit confirmation/i);
+      expect(body()).toContain("/fabrica:write-ticket");
+      expect(body()).toMatch(/failing test[^.]*in the (issue )?body/i);
+    });
+
+    it("las decisiones van como issues needs-decision fuera de la cola", () => {
+      expect(body()).toContain("needs-decision");
+      expect(body()).toMatch(/never `pending`/);
+      expect(body()).toContain("fabrica-task-status");
+    });
+
+    it("no deja informe en el repo", () => {
+      expect(body()).toMatch(/no report file/i);
+    });
+
+    it("la guía, el manual y las etiquetas lo conocen", () => {
+      expect(read("docs/GUIA-DE-LA-FABRICA.md")).toContain("/fabrica:audit");
+      const manual = read("docs/MANUAL-DE-LA-FABRICA.md");
+      expect(manual).toContain("/fabrica:audit");
+      expect(manual).toContain("`needs-decision`");
+      expect(read("scripts/bootstrap.sh")).toContain("needs-decision");
+      expect(read("skills/write-ticket/SKILL.md")).toContain("needs-decision");
+    });
+  });
+
   // truckconnect-api #13 (2026-12-06): se confundió pending con ready-for-dev
   // y la issue se fue a la nube en vez del worker local.
   describe("tabla de etiquetas", () => {

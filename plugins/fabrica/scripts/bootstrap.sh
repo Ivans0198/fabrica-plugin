@@ -23,7 +23,7 @@ echo "▶ Installing Playwright chromium (cached per machine)..."
 npx playwright install chromium
 
 echo "▶ Creating GitHub labels..."
-for l in pending in-progress needs-human ready-for-dev auto-merge ui-review \
+for l in pending in-progress needs-human needs-decision ready-for-dev auto-merge ui-review \
          "priority:high" "priority:medium" "priority:low" "size:S" "size:M" "size:L" epic; do
   if out=$(gh label create "$l" 2>&1); then
     echo "  + $l"

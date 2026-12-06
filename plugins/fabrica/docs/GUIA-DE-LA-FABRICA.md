@@ -211,16 +211,20 @@ Primero mira el repo y te propone cómo instalarse, sin tocar nada:
 
 Después, el tablero y las llaves de la nube como en la Parte 2.
 
-**Buscar los bugs.** La fábrica todavía no tiene un comando de auditoría.
-Pídelo en una sesión nueva, por dominio y de solo lectura:
+**Buscar los bugs.** En una sesión nueva, un dominio a la vez:
 
 ```
-claude "revisa el dominio de orders de solo lectura: lista los bugs con su evidencia y el test que falla, sin crear nada"
+claude "/fabrica:audit orders"
 ```
 
-Con la lista delante, `/fabrica:write-ticket` los convierte en issues (en
-lote, con su tabla para que apruebes). Cada bug lleva primero el test que
-falla hoy; el arreglo lo hace pasar. Desde ahí, el ciclo es el de la Parte 3,
+Sin dominio, primero te muestra el mapa del código y te propone un orden.
+Con uno, lo lee sin tocar nada, escribe para cada sospecha un test en un
+worktree aparte y lo corre: si falla, el bug está confirmado. Te muestra una
+tabla (confirmados, decisiones tuyas, difíciles de probar, descartados) y
+espera tu OK. Después crea los tickets con `/fabrica:write-ticket`: cada bug
+lleva el test que falla hoy, y el arreglo lo hace pasar. Lo que solo tú
+puedes decidir (qué debería pasar) queda como issue `needs-decision`, fuera
+de la cola hasta que decidas. Desde ahí, el ciclo es el de la Parte 3,
 desde el Paso 3.
 
 ---

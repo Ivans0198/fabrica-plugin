@@ -36,14 +36,15 @@ medio, la fábrica repite su vuelta una issue tras otra hasta vaciar la cola.
 
 Cada issue de la cola lleva etiquetas que dicen quién la trabaja y en qué va.
 
-| Etiqueta        | Qué es                                                                            | Quién la pone                                             |
-| --------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `pending`       | En la cola local: la toma `fabrica-backlog` o `/fabrica:backlog` en tu computador | La fábrica al crear la issue, o tú (mover a Todo también) |
-| `ready-for-dev` | El carril de la nube: la trabaja GitHub Actions y el local la salta               | Tú, para mandarla a la nube; quítala para devolverla      |
-| `blocked-by-N`  | Espera a que se cierre #N; ningún worker la toma antes                            | La fábrica; se quita sola al cerrarse #N                  |
-| `in-progress`   | Un worker la está trabajando                                                      | El worker                                                 |
-| `needs-human`   | El worker se rindió y dejó un comentario con el motivo                            | El worker; tú la quitas al retomarla                      |
-| `auto-merge`    | Su PR se mergea solo cuando la CI queda en verde, sin esperar tu revisión         | Tú, solo en issues de poco riesgo                         |
+| Etiqueta         | Qué es                                                                            | Quién la pone                                             |
+| ---------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `pending`        | En la cola local: la toma `fabrica-backlog` o `/fabrica:backlog` en tu computador | La fábrica al crear la issue, o tú (mover a Todo también) |
+| `ready-for-dev`  | El carril de la nube: la trabaja GitHub Actions y el local la salta               | Tú, para mandarla a la nube; quítala para devolverla      |
+| `blocked-by-N`   | Espera a que se cierre #N; ningún worker la toma antes                            | La fábrica; se quita sola al cerrarse #N                  |
+| `in-progress`    | Un worker la está trabajando                                                      | El worker                                                 |
+| `needs-human`    | El worker se rindió y dejó un comentario con el motivo                            | El worker; tú la quitas al retomarla                      |
+| `needs-decision` | Una decisión de negocio que encontró `/fabrica:audit`; ningún worker la toma      | `/fabrica:audit`; tú la pasas a `pending` al decidir      |
+| `auto-merge`     | Su PR se mergea solo cuando la CI queda en verde, sin esperar tu revisión         | Tú, solo en issues de poco riesgo                         |
 
 Una issue `pending` cuyo `blocked-by-N` ya se quitó no necesita nada más:
 está lista para el siguiente `fabrica-backlog`.
@@ -103,6 +104,15 @@ La fábrica arranca proyectos de Node y TypeScript, con cualquier framework
 El bootstrap deja todo en el repo: `CLAUDE.md`, `factory.json` (los
 comandos, los modelos y el idioma), las reglas en `.factory/` y tu idea en
 `docs/brief.md`.
+
+## Proyecto que ya existe
+
+Instala el plugin en su carpeta y corre `/fabrica:bootstrap` diciendo que el
+proyecto ya existe: se instala encima, por una rama y un PR. Para buscar sus
+bugs, `/fabrica:audit <dominio>`, uno por sesión: los prueba con un test que
+falla, te muestra la tabla y, con tu OK, crea los tickets. Lo que solo tú
+puedes decidir queda como `needs-decision`. Detalle en la Parte 2.5 de la
+guía.
 
 ## Cada funcionalidad
 
