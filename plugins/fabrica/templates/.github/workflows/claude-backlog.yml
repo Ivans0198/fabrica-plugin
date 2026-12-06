@@ -19,6 +19,7 @@ permissions:
   id-token: write
   checks: read
   statuses: read
+  actions: read
 
 jobs:
   backlog:
