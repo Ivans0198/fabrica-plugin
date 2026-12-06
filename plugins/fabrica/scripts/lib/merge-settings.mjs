@@ -31,6 +31,9 @@ const ADDED = [
   // corre, y la carpeta del proyecto la leen los workers (2026-12-04).
   { kind: "deny", rule: "Read(**/*.jks)", since: "0.5.36" },
   { kind: "deny", rule: "Read(**/*.keystore)", since: "0.5.36" },
+  // fabrica:audit borra sus borradores al terminar; el modo auto negaba el
+  // comando (truckconnect-api, 2026-12-07).
+  { kind: "allow", rule: "Bash(rm -rf .factory/audit)", since: "0.5.44" },
 ];
 
 function olderThan(a, b) {
