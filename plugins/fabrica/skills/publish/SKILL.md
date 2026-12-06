@@ -73,9 +73,9 @@ con cada push a la rama base.
 ## App de Expo (EAS)
 
 Una app no tiene URL: se entrega como un build de EAS (la nube de Expo) que
-la persona instala en el teléfono desde un link. Esta sección cubre Android
-con distribución interna (un APK, sin Play Store). iOS necesita una cuenta de
-Apple y queda fuera.
+la persona instala en el teléfono desde un link. Los pasos de abajo cubren
+Android con distribución interna (un APK, sin Play Store). iPhone va por
+TestFlight y tiene su propia sección, al final: pide una cuenta de Apple.
 
 Los perfiles de `eas.json` que espera la fábrica:
 
@@ -164,3 +164,64 @@ hace con sus tests. Este skill no los escribe.
     `eas update --channel <perfil> --environment <perfil>`: sin
     `--environment`, `eas update` toma las variables de la máquina local y
     puede mandarles a los usuarios la URL de localhost o los datos de prueba.
+
+### iPhone (TestFlight)
+
+Un iPhone no instala una app desde un link como Android. El camino es
+TestFlight, para la persona y para los usuarios de prueba. El ad hoc pide
+registrar cada iPhone antes de cada build, y con más de un par de personas
+no sirve. La CI no prueba nada en iOS: la pasada en un iPhone real es
+obligatoria.
+
+1. **La cuenta de Apple.** Es de la persona: Apple Developer Program,
+   99 USD al año. Individual sale en uno o dos días y la tienda muestra su
+   nombre. Organización pide la empresa registrada y su número D-U-N-S, tarda
+   semanas y muestra el nombre de la empresa. Se puede empezar como
+   individual y migrar después sin pagar dos veces. Que la elija ella: no
+   sigas sin la cuenta activa.
+2. **La app y `eas.json`.** Son código de la app y van por una issue:
+   - en la variante demo, también `ios.bundleIdentifier` con `.demo`: si no,
+     el demo pisa a la app real en el iPhone;
+   - un perfil `<perfil>-testflight` (por ejemplo `demo-testflight`) que
+     extiende al de Android con `distribution: "store"`, y su perfil de
+     `submit` con `ios`;
+   - `ios.config.usesNonExemptEncryption: false` si la app solo usa HTTPS,
+     para que App Store Connect no pregunte por el cifrado en cada subida;
+   - los permisos de iOS que use la app (ubicación en segundo plano con
+     `isIosBackgroundLocationEnabled`, cámara, fotos).
+
+   `fabrica-eas-check demo-testflight` lo revisa; un perfil `demo-*` es demo
+   y trae los datos de prueba.
+3. **Lo que hace la persona, una sola vez.** El primer build y el primer
+   envío piden entrar con su Apple ID y el código de dos pasos, y eso no se
+   puede hacer desde aquí. En su propia terminal, desde la rama base al día:
+   1. `eas build -p ios --profile demo-testflight`: entra con su Apple ID y
+      deja que EAS genere el certificado y el perfil de aprovisionamiento.
+   2. Cuando el build termine, `eas submit -p ios --profile demo-testflight
+      --latest`: crea la app en App Store Connect y deja que EAS genere la
+      clave de la API de App Store Connect.
+
+   Nunca pidas ni escribas en el chat el Apple ID, la contraseña ni el
+   código. Después, tú anotas el `ascAppId` que imprime el envío en el
+   perfil de `submit`, en una rama `publicar`, y abres el PR.
+4. **Los builds siguientes.** Con las credenciales y la clave en EAS, los
+   lanzas tú:
+   `eas build -p ios --profile demo-testflight --non-interactive --no-wait
+   --auto-submit`. El número de build sube solo (`autoIncrement`).
+5. **TestFlight.** En App Store Connect, la persona:
+   - se agrega como tester interno (hasta 100 usuarios de App Store Connect,
+     sin revisión de Apple);
+   - para los demás, crea un grupo externo con link público (hasta 10.000).
+     El primer build pasa por la revisión beta de Apple, más o menos un día;
+     en **Test Information** van el usuario de prueba, un contacto y qué
+     probar.
+
+   Un build vive 90 días en TestFlight: antes de que venza hay que subir uno
+   nuevo.
+6. **La prueba en el iPhone.** La misma lista de Android, con VoiceOver en
+   vez de TalkBack y el tamaño de texto del sistema al máximo. La ubicación
+   en iOS se pide en dos pasos ("Mientras se usa" y después "Siempre"):
+   prueba los dos, negarlos, y volver desde los ajustes.
+7. **Guarda el link.** El link público de TestFlight va en
+   `docs/distribucion.md` junto al de Android, con los 90 días y cómo subir
+   un build nuevo.

@@ -320,6 +320,14 @@ clave de firma. Tú la respaldas con `eas credentials`, desde una carpeta
 fuera del repo. El link queda en `factory.json` → `distribution` y en
 `docs/distribucion.md`.
 
+En iPhone no hay link directo: la app llega por TestFlight. Pide una cuenta
+de Apple Developer (99 USD al año; individual sale en un par de días) y un
+perfil `demo-testflight` que extiende `demo` con `distribution: "store"`. El
+primer build y el primer envío los corres tú en tu terminal, porque piden tu
+Apple ID y el código de dos pasos; EAS guarda el certificado y la clave de
+App Store Connect, y desde ahí Claude arma y sube los siguientes. Un build
+dura 90 días en TestFlight.
+
 ### Paso 5: Repetir
 
 ¿Quedan tareas? Vuelve a correr `/fabrica:backlog` (Paso 3). ¿Se acabaron? Tu
