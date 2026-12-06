@@ -204,6 +204,7 @@ const CLAUDE_MENTIONS_WORKFLOW = pluginFile(
 );
 const FACTORY_CONFIG_LIB = pluginFile("scripts/lib/factory-config.sh");
 const BACKLOG_QUEUE_LIB = pluginFile("scripts/lib/backlog-queue.sh");
+const CYCLE_PERMISSIONS_LIB = pluginFile("scripts/lib/cycle-permissions.mjs");
 
 async function setupWorkDir(): Promise<string> {
   const workDir = await mkdtemp(path.join(tmpdir(), "seadragons-backlog-"));
@@ -236,6 +237,10 @@ async function setupWorkDir(): Promise<string> {
   await copyFile(
     BACKLOG_QUEUE_LIB,
     path.join(workDir, "scripts/lib/backlog-queue.sh"),
+  );
+  await copyFile(
+    CYCLE_PERMISSIONS_LIB,
+    path.join(workDir, "scripts/lib/cycle-permissions.mjs"),
   );
   await runBash("git init -q", workDir, process.env);
   // `run_worker` ahora crea el worktree del ticket con `git worktree add`, y
@@ -2594,4 +2599,50 @@ describe("rules/fabrica.md después de truckconnect-mobile", () => {
     expect(login).toMatch(/dev build|development build/);
     expect(login).toMatch(/production/);
   });
+});
+
+// Un proyecto que ya existía puede pedir confirmación para git commit o
+// git push. Sin supervisión no hay a quién preguntar: el worker gastaría la
+// issue sin poder commitear (truckconnect-api, 2026-12-06).
+describe("reglas del proyecto que frenan el ciclo", () => {
+  let workDir = "";
+
+  afterEach(async () => {
+    if (workDir) {
+      await rm(workDir, REMOVE_TEMP_DIR_OPTIONS);
+      workDir = "";
+    }
+  });
+
+  it(
+    "fabrica-backlog se niega a lanzar workers y nombra las reglas",
+    async () => {
+      workDir = await setupWorkDir();
+      await mkdir(path.join(workDir, ".claude"), { recursive: true });
+      await writeFile(
+        path.join(workDir, ".claude/settings.json"),
+        JSON.stringify({
+          permissions: { ask: ["Bash(git commit:*)", "Bash(docker:*)"] },
+        }),
+      );
+      const { binDir } = await installFakeGh(workDir);
+      const claude = await installFakeClaude(workDir);
+
+      const { code, stderr } = await runBash(
+        "bash scripts/process-backlog.sh",
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${claude.binDir}${path.delimiter}${process.env.PATH}`,
+          PERMISSION_MODE: "auto",
+        },
+      );
+
+      expect(code).not.toBe(0);
+      expect(stderr).toContain("Bash(git commit:*)");
+      expect(stderr).not.toContain("Bash(docker:*)");
+      expect(await readLog(claude.logFile)).toBe("");
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
 });

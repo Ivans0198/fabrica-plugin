@@ -54,6 +54,21 @@ if [ "$PERMISSION_MODE" = bypassPermissions ]; then
     exit 1
   fi
 fi
+# Reglas del proyecto que piden confirmación o niegan git commit, git push o
+# gh pr create: sin supervisión nadie las aprueba y el worker gastaría la
+# issue sin poder entregarla (truckconnect-api, 2026-12-06).
+if [ -f .claude/settings.json ] && command -v node > /dev/null 2>&1 \
+  && [ -f "$SCRIPT_DIR/lib/cycle-permissions.mjs" ]; then
+  CYCLE_BLOCKERS=$(node "$SCRIPT_DIR/lib/cycle-permissions.mjs" .claude/settings.json) || exit 1
+  if [ -n "$CYCLE_BLOCKERS" ]; then
+    {
+      echo "❌ .claude/settings.json frena comandos que un worker corre en cada issue:"
+      printf '%s\n' "$CYCLE_BLOCKERS" | sed 's/^/    /'
+      echo "Sin supervisión nadie las aprueba. Quítalas de .claude/settings.json y commitea, o trabaja la issue en tu sesión con /fabrica:backlog. La fábrica ya niega el push con --force y frena el push a la rama principal."
+    } >&2
+    exit 1
+  fi
+fi
 # shellcheck source=lib/factory-config.sh
 source "$SCRIPT_DIR/lib/factory-config.sh"
 WORKER_MODEL="${WORKER_MODEL:-$(factory_read_model worker sonnet)}"

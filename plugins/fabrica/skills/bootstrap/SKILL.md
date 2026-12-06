@@ -172,6 +172,15 @@ o el repo ya tiene `pnpm-lock.yaml`, antes de `bootstrap.sh` pon en
 `fabrica-devcontainer` lo mete en la imagen. Si pnpm no está instalado,
 `bootstrap.sh` se detiene y dice cómo instalarlo.
 
+**Reglas que frenan a los workers.** En un proyecto que ya existía,
+`.claude/settings.json` puede pedir confirmación (`ask`) o negar (`deny`)
+`git commit`, `git push` o `gh pr create`. `init` las conserva y las nombra
+con un ⚠. En la sesión las aprueba la persona, pero `fabrica-backlog` no
+arranca con ellas: un worker sin supervisión no tiene a quién preguntar.
+Muéstraselas y pregúntale si las quita. No las quites sin su OK: son suyas.
+Si dice que sí, sácalas de esa lista y deja las demás. Las de la fábrica ya
+niegan el push con `--force`, y el push a la rama principal se frena aparte.
+
 Los modelos que aprobaron en la propuesta se escriben en `factory.json` →
 `models` cuando lo crees (más abajo, en la Fase 2). No hay que propagarlos a
 ningún otro archivo: el worker lanza a cada revisor con su modelo.
