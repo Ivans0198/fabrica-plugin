@@ -1337,3 +1337,63 @@ describe("fabrica-setup y la atribución de los commits", () => {
     TIMEOUT,
   );
 });
+
+// Un proyecto que ya existía puede pedir confirmación para git commit o
+// git push: un worker sin supervisión no tiene a quién preguntar
+// (truckconnect-api, 2026-12-06).
+describe("fabrica-setup y las reglas que frenan el ciclo", () => {
+  const ASKS = {
+    permissions: {
+      ask: ["Bash(git commit:*)", "Bash(git push:*)", "Bash(docker:*)"],
+    },
+  };
+
+  it(
+    "init las conserva y avisa cuáles son",
+    () => {
+      const dir = gitRepo();
+      writeSettings(dir, ASKS);
+
+      const { code, out } = setup(dir, ["init"]);
+
+      expect(code, out).toBe(0);
+      const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+        permissions: { ask: string[] };
+      };
+      expect(settings.permissions.ask).toEqual(ASKS.permissions.ask);
+      expect(out).toContain("Bash(git commit:*)");
+      expect(out).toContain("Bash(git push:*)");
+      expect(out).not.toContain("Bash(docker:*)");
+      expect(out).toMatch(/worker/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "check avisa sin fallar",
+    () => {
+      const dir = gitRepo();
+      writeSettings(dir, ASKS);
+      setup(dir, ["init"]);
+
+      const { code, out } = setup(dir, ["check"]);
+
+      expect(code, out).toBe(0);
+      expect(out).toContain("Bash(git commit:*)");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "con los permisos de la plantilla no avisa nada",
+    () => {
+      const dir = gitRepo();
+
+      const { code, out } = setup(dir, ["init"]);
+
+      expect(code, out).toBe(0);
+      expect(out).not.toMatch(/ask|deny/);
+    },
+    TIMEOUT,
+  );
+});

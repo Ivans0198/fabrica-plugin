@@ -222,6 +222,21 @@ refresh_attribution() {
   fi
 }
 
+# Reglas del proyecto que piden confirmación (ask) o niegan (deny) un comando
+# del ciclo: git commit, git push, gh pr create. Solo se avisa: son del
+# proyecto. En la sesión las aprueba la persona; un worker sin supervisión no
+# tiene a quién preguntar.
+warn_cycle_permissions() {
+  local file=.claude/settings.json found
+  [ -f "$file" ] || return 0
+  command -v node > /dev/null 2>&1 || return 0
+  found=$(node "$SCRIPT_DIR/lib/cycle-permissions.mjs" "$file") || return 0
+  [ -n "$found" ] || return 0
+  echo "  ⚠ $file frena comandos que un worker corre en cada issue:"
+  printf '%s\n' "$found" | sed 's/^/      /'
+  echo "    En tu sesión las apruebas tú. Un worker sin supervisión (fabrica-backlog o la nube) no tiene a quién preguntar y se queda sin commit, push o PR. Si los workers van a trabajar solos, quítalas de $file: la fábrica ya niega el push con --force y frena el push a la rama principal."
+}
+
 # El plugin ya está activo en el proyecto (enabledPlugins → fabrica@…: true).
 plugin_enabled() {
   [ -f .claude/settings.json ] \
@@ -333,6 +348,7 @@ cmd_init() {
   # Primero settings.json: es lo único que puede fallar, y así falla antes de
   # escribir lo demás.
   seed_settings
+  warn_cycle_permissions
   seed CLAUDE.md "$TEMPLATES/CLAUDE.md"
   seed factory.json "$TEMPLATES/factory.example.json"
   ensure_gitignore
@@ -402,6 +418,7 @@ Pasa lo tuyo a cada .fabrica-new, reemplaza el archivo con él, borra el .fabric
 $stale
 Corre fabrica-setup refresh y combina los .fabrica-new que deje."
   warn_old_devcontainer
+  warn_cycle_permissions
 }
 
 cmd_refresh() {
