@@ -1221,7 +1221,42 @@ describe("fabrica-setup y la atribución de los commits", () => {
             permissions: { allow: string[] };
           }
         ).permissions.allow,
-      ).toEqual(["Bash(make:*)", "Bash(fabrica-epic:*)"]);
+      ).toEqual([
+        "Bash(make:*)",
+        "Bash(fabrica-epic:*)",
+        "Bash(rm -rf .factory/audit)",
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  // truckconnect-api (2026-12-07): el modo auto negó `rm -rf .factory/audit`
+  // y los borradores de fabrica:audit quedaron en el proyecto.
+  it(
+    "refresh le suma a un proyecto de 0.5.43 el permiso para borrar los borradores del audit",
+    () => {
+      const dir = gitRepo();
+      setup(dir, ["init"]);
+      writeFileSync(path.join(dir, ".factory/version"), "0.5.43\n");
+      writeSettings(dir, {
+        attribution: SIN_ATRIBUCION,
+        permissions: { allow: ["Bash(make:*)", "Bash(fabrica-epic:*)"] },
+      });
+
+      const { code, out } = setup(dir, ["refresh"]);
+
+      expect(code, out).toBe(0);
+      expect(
+        (
+          JSON.parse(read(dir, ".claude/settings.json")) as {
+            permissions: { allow: string[] };
+          }
+        ).permissions.allow,
+      ).toEqual([
+        "Bash(make:*)",
+        "Bash(fabrica-epic:*)",
+        "Bash(rm -rf .factory/audit)",
+      ]);
     },
     TIMEOUT,
   );
@@ -1252,7 +1287,10 @@ describe("fabrica-setup y la atribución de los commits", () => {
         "Read(**/*.jks)",
         "Read(**/*.keystore)",
       ]);
-      expect(settings.permissions.allow).toEqual(["Bash(make:*)"]);
+      expect(settings.permissions.allow).toEqual([
+        "Bash(make:*)",
+        "Bash(rm -rf .factory/audit)",
+      ]);
       expect(isIgnored(dir, "@acme__app.jks")).toBe(true);
       expect(isIgnored(dir, "release.keystore")).toBe(true);
     },
