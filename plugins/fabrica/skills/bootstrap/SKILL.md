@@ -217,6 +217,15 @@ bloquea cada ticket.
   `build`, `e2e`). Un paso que el stack no tiene va en `null`, nunca se borra:
   una clave ausente hace fallar el gate, para que "no configurado" no se
   confunda con "no aplica". Sin UI, `e2e` va en `null`.
+- **La CI que ya tenía el proyecto.** En un proyecto que ya existía, lee
+  sus workflows (los de `.github/workflows/` que no son de la fábrica) y
+  lista cada paso que verifica algo: el contrato OpenAPI al día, las
+  migraciones, el formato, un chequeo de licencias. Lo que corre en local
+  entra en un comando, casi siempre en un script del proyecto que lo encadena
+  (`"lint": ["pnpm", "verify"]`), para que el Stop gate lo vea antes del PR.
+  Lo que pide servicios (una base de datos, Redis) queda solo en la CI:
+  dilo en la propuesta. Si no, el worker abre el PR en verde y la CI del
+  proyecto lo marca en rojo (truckconnect-api #30: el contrato OpenAPI).
 - **`commands.dev`**: el dev server, como lista, con el puerto fijo (ver
   abajo). Sin UI, en `null`.
 - **`appUrl`**: la URL de ese dev server. Sin UI, `null`.
