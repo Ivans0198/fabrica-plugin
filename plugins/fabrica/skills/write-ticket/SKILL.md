@@ -49,6 +49,14 @@ directory. Follow the structure exactly.
    propose splitting.
 8. **A bug is reproduced first.** Its first expected test is the one that
    fails today because of the bug; the fix makes it pass.
+9. **Name the files it changes**, and chain tickets that share one. Two
+   tickets that change the same file and can run in parallel each merge
+   fine alone, but the second PR collides with the first. Before creating,
+   compare the files against the other tickets of the batch and against the
+   open `pending` issues and open PRs (`gh pr list --json files`); when two
+   share a file, the later one gets `blocked-by-N` on the earlier one, and
+   the table says why. `/fabrica:issues` does this check with
+   `fabrica-create-issues`; here it is yours.
 
 **Where this skill stops.** A feature with several stories is planned with
 `/fabrica:spec`, `/fabrica:plan` and `/fabrica:tasks`, and its issues are
@@ -68,7 +76,7 @@ gh issue create --title "..." --body-file /tmp/ticket.md \
 ## Batch mode (several loose tickets at once)
 
 **Review gate: never skip it.** Before creating anything, print a summary
-table (epic | ticket count | ticket titles + sizes + dependencies +
+table (epic | ticket count | ticket titles + sizes + files + dependencies +
 suggested auto-merge with one-line rationale) and wait for explicit
 confirmation. Issue creation is not cleanly reversible.
 

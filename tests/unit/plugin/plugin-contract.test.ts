@@ -550,6 +550,17 @@ describe("planeación con Spec Kit", () => {
     });
   });
 
+  // truckconnect-api #10 y #11 (2026-12-06): dos tickets de write-ticket
+  // cambiaban orders.service.ts, sin blocked-by, y se hicieron en paralelo.
+  it("write-ticket encadena los tickets que cambian el mismo archivo", () => {
+    const body = read("skills/write-ticket/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/Name the files it changes/);
+    expect(body).toContain("gh pr list --json files");
+    expect(body).toMatch(/share a file, the later one gets `blocked-by-N`/);
+    expect(body).toMatch(/sizes \+ files \+ dependencies/);
+  });
+
   // truckconnect-api #13 (2026-12-06): se confundió pending con ready-for-dev
   // y la issue se fue a la nube en vez del worker local.
   describe("tabla de etiquetas", () => {
