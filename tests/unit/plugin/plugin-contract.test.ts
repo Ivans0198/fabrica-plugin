@@ -550,6 +550,20 @@ describe("planeación con Spec Kit", () => {
     });
   });
 
+  // truckconnect-api (2026-12-06): la guía solo tenía "proyecto NUEVO" y la
+  // migración de fabrica-template; la persona improvisó el camino.
+  it("la guía tiene el camino de un proyecto que ya existe", () => {
+    const guide = read("docs/GUIA-DE-LA-FABRICA.md");
+    const part = guide.split("## Parte 2.5")[1]?.split("\n## ")[0];
+
+    expect(part).toBeDefined();
+    expect(part).toContain("claude plugin install fabrica@fabrica-local");
+    expect(part).toContain("/fabrica:bootstrap");
+    expect(part).toMatch(/PR/);
+    expect(part).toContain("/fabrica:write-ticket");
+    expect(part).toMatch(/test que falla/);
+  });
+
   // truckconnect-api (2026-12-06): el bootstrap propuso push directo a main
   // en un proyecto con historia y CI propia.
   it("el bootstrap instala en un proyecto existente por rama y PR", () => {
