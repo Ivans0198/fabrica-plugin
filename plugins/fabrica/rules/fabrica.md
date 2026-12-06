@@ -286,8 +286,9 @@ Execute these steps IN ORDER:
      round, until `APPROVED` (no Blocker and no Major findings open) or 3
      rounds.
    - **After `APPROVED`:** an `APPROVED` covers the commit it reviewed. Any
-     code change after it (a fix asked on the PR, a resumed issue, something
-     found while testing by hand) needs a new round before you finish.
+     change after it, tests included (a fix asked on the PR, a resumed issue,
+     something found while testing by hand, a test a Minor suggested), needs
+     a new round before you finish: a test can assert the wrong thing too.
    - **Human decision:** if a `Blocker` or `Major` needs a human decision
      (the ticket contradicts the stack profile, a requirement is missing), do
      not run more rounds: follow step 8 now.

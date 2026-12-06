@@ -564,6 +564,14 @@ describe("planeación con Spec Kit", () => {
     expect(part).toMatch(/test que falla/);
   });
 
+  // truckconnect-api #30 (2026-12-07): el worker agregó un test después del
+  // APPROVED y no pidió otra ronda porque "es solo de test".
+  it("las reglas piden otra ronda también por un cambio solo de tests", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+
+    expect(rules).toMatch(/Any change after it, tests included/);
+  });
+
   // truckconnect-api #30 (2026-12-07): la CI propia comparaba el contrato
   // OpenAPI y factory.json no lo corría, así que el Stop gate no lo vio.
   it("el bootstrap lleva a los comandos los chequeos de la CI que ya existía", () => {
