@@ -655,6 +655,12 @@ describe("planeación con Spec Kit", () => {
       expect(body()).not.toContain("/tmp/");
     });
 
+    // truckconnect-api (2026-12-07): con la regla exacta ya permitida, el
+    // agente lo encadenó con && y el modo auto lo negó otra vez.
+    it("borra los borradores con el comando solo, sin encadenarlo", () => {
+      expect(body()).toMatch(/`rm -rf \.factory\/audit` alone/);
+    });
+
     it("no deja informe en el repo", () => {
       expect(body()).toMatch(/no report file/i);
     });
