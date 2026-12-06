@@ -109,6 +109,9 @@ describe("claude-backlog.yml después del agente", () => {
 
     expect(job.permissions?.checks).toBe("read");
     expect(job.permissions?.statuses).toBe("read");
+    // gh 2.104 lee checkSuite.workflowRun en `gh pr checks --json`, y eso
+    // pide actions: read (truckconnect-api #11, 2026-12-06).
+    expect(job.permissions?.actions).toBe("read");
   });
 
   it("la espera del auto-merge tiene su plazo y cabe en el del job", () => {
