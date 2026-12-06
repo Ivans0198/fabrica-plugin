@@ -629,6 +629,14 @@ describe("planeación con Spec Kit", () => {
       expect(body()).toContain("fabrica-task-status");
     });
 
+    // truckconnect-api (2026-12-07): dejó los borradores en /tmp y no tuvo
+    // permiso para borrarlos.
+    it("los borradores van en .factory/audit/ y se borran al terminar", () => {
+      expect(body()).toContain(".factory/audit/");
+      expect(body()).toContain("rm -rf .factory/audit");
+      expect(body()).not.toContain("/tmp/");
+    });
+
     it("no deja informe en el repo", () => {
       expect(body()).toMatch(/no report file/i);
     });
@@ -641,6 +649,15 @@ describe("planeación con Spec Kit", () => {
       expect(read("scripts/bootstrap.sh")).toContain("needs-decision");
       expect(read("skills/write-ticket/SKILL.md")).toContain("needs-decision");
     });
+  });
+
+  // truckconnect-api (2026-12-07): las respuestas salían con voseo
+  // ("decís", "querés").
+  it("las reglas piden español neutro con tú", () => {
+    const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+
+    expect(rules).toMatch(/neutral Spanish with `tú`/);
+    expect(rules).toMatch(/never `vos`/);
   });
 
   // truckconnect-api #13 (2026-12-06): se confundió pending con ready-for-dev

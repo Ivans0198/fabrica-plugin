@@ -113,6 +113,9 @@ with the chosen behavior).
 
 ## 5. The tickets
 
+Write the bodies in `.factory/audit/` (ignored by git), never in `/tmp`:
+it is inside the project, so you can delete it when done.
+
 With the OK, create an epic for the audit
 (`fabrica-epic create "[Epic] Audit: <domain> (<YYYY-MM>)" <body-file>`, with
 the 🟠 and ⚪ listed in its body) and
@@ -129,6 +132,8 @@ epic:
   `/fabrica:write-ticket` and swap `needs-decision` for `pending`.
 - **🟠 Hard to prove**: only in the epic body, unless the person asks for a
   ticket.
+
+Then `rm -rf .factory/audit`.
 
 End with the epic link, the tickets created and the decisions waiting for
 the person. Suggest `/clear` before the next domain.
