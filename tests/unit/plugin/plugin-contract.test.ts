@@ -550,6 +550,28 @@ describe("planeación con Spec Kit", () => {
     });
   });
 
+  // truckconnect-api #13 (2026-12-06): se confundió pending con ready-for-dev
+  // y la issue se fue a la nube en vez del worker local.
+  describe("tabla de etiquetas", () => {
+    it("el manual dice qué carril es cada etiqueta de la cola", () => {
+      const manual = read("docs/MANUAL-DE-LA-FABRICA.md");
+      const section = manual.split("## Las etiquetas")[1]?.split("\n## ")[0];
+
+      expect(section).toBeDefined();
+      for (const label of [
+        "pending",
+        "ready-for-dev",
+        "in-progress",
+        "needs-human",
+        "blocked-by-N",
+        "auto-merge",
+      ])
+        expect(section).toContain(`\`${label}\``);
+      expect(section).toMatch(/pending`[^\n]*local/);
+      expect(section).toMatch(/ready-for-dev`[^\n]*nube/);
+    });
+  });
+
   // Conventional Commits en inglés, en los proyectos y en el plugin
   // (decidido el 2026-11-26).
   describe("formato de commit", () => {
