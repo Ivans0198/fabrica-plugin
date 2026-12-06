@@ -32,6 +32,13 @@ function prompt(factory: object | null) {
 }
 
 describe("worker-prompt.sh", () => {
+  // truckconnect-api #12: el worker terminó sin mirar la CI de su PR.
+  it("el paso final espera los checks del PR", () => {
+    const r = prompt({ docLang: "es" });
+
+    expect(r.out).toContain("fabrica-check-done 7 --checks");
+  });
+
   it("con docLang es pide el resumen final en español", () => {
     const r = prompt({ docLang: "es" });
 

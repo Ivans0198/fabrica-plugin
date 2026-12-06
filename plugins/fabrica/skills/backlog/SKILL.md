@@ -36,8 +36,9 @@ ese modelo, dilo en una línea al empezar, con el comando para la próxima
    corre el Stop gate y trabajan los revisores.
 4. **El ciclo.** Sigue "Issue lifecycle" de las reglas desde el paso 2. El
    paso 3 ya está hecho: sigue en `impl-N`.
-5. **Antes de terminar**, `fabrica-check-done N`. Si falla, todavía no hay un
-   PR que cierre la issue: ábrelo, o ríndete con el paso 6.
+5. **Antes de terminar**, `fabrica-check-done N --checks`. Si falla, todavía
+   no hay un PR que cierre la issue (ábrelo) o un check de su CI está en rojo
+   (arréglalo); si no puedes, ríndete con el paso 6.
 6. **Para rendirte**, `fabrica-release N --needs-human "motivo"`. Si la persona
    pide dejarla para después, `fabrica-release N --pending`.
 7. **Al terminar**, `ExitWorktree` con `keep` y resume en el idioma de
