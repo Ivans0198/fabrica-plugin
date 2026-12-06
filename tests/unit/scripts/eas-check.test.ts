@@ -237,4 +237,63 @@ describe("fabrica-eas-check", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "un perfil demo-* para TestFlight que extiende demo pasa: es demo y va por la tienda",
+    async () => {
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["demo-testflight"] = {
+        extends: "demo",
+        distribution: "store",
+      };
+      const repo = await project(eas);
+
+      for (const args of [["demo-testflight"], []]) {
+        const { code, stderr } = await run(args, repo);
+        expect(code, `${args.join(" ")}: ${stderr}`).toBe(0);
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "un perfil demo-* sin EXPO_PUBLIC_DEMO=1 falla, y uno que solo empieza con demo no es demo",
+    async () => {
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["demo-ios"] = {
+        distribution: "store",
+        autoIncrement: true,
+      };
+      let repo = await project(eas);
+      let result = await run(["demo-ios"], repo);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toMatch(/demo-ios: falta env\.EXPO_PUBLIC_DEMO/);
+      await rm(dir, { recursive: true, force: true });
+
+      const other = clone();
+      (other.build as Record<string, unknown>).demolition = {
+        extends: "demo",
+      };
+      repo = await project(other);
+      result = await run(["demolition"], repo);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toMatch(/demolition: trae EXPO_PUBLIC_DEMO/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "un build de simulador no se instala en un iPhone: falla fuera de development",
+    async () => {
+      const eas = clone();
+      (eas.build.demo as Record<string, unknown>).ios = { simulator: true };
+      const repo = await project(eas);
+
+      const { code, stderr } = await run(["demo"], repo);
+
+      expect(code).toBe(1);
+      expect(stderr).toMatch(/demo: ios\.simulator/);
+    },
+    TIMEOUT,
+  );
 });

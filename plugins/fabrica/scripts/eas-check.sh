@@ -8,8 +8,10 @@
 #     mismo versionCode, Android no deja instalar el build nuevo encima;
 #   - android.buildType "apk" en los perfiles internal: un AAB solo lo
 #     instala Play Store;
-#   - el perfil demo trae EXPO_PUBLIC_DEMO=1 (los datos de prueba adentro);
-#     ningún otro lo trae;
+#   - los perfiles demo y demo-* (demo-testflight, el de iOS) traen
+#     EXPO_PUBLIC_DEMO=1 (los datos de prueba adentro); ningún otro lo trae;
+#   - ningún perfil, salvo development, arma para el simulador de iOS: ese
+#     build no se instala en un iPhone;
 #   - los demás perfiles apuntan EXPO_PUBLIC_API_URL a https y no a la
 #     máquina local (localhost, 127.*, 10.0.2.2);
 #   - ninguna variable de env tiene nombre de secreto: eas.json se commitea
@@ -58,21 +60,24 @@ problems=$(jq -r --arg list "$profiles" '
      | ($root | resolved($name; [])) as $p
      | ($p.env // {}) as $env
      | (if $p.autoIncrement != true
-        then "\($name): falta autoIncrement: true. Con el mismo versionCode, Android no instala el build nuevo encima del anterior."
+        then "\($name): falta autoIncrement: true. Con el mismo número de build (versionCode en Android, buildNumber en iOS), el teléfono no instala el build nuevo encima del anterior y TestFlight lo rechaza."
         else empty end),
        (if ($p.distribution // "store") == "internal" and ($p.android.buildType // "") != "apk"
         then "\($name): distribution internal sin android.buildType \"apk\": un AAB solo lo instala Play Store."
         else empty end),
+       (if $p.ios.simulator == true
+        then "\($name): ios.simulator arma para el simulador de la Mac, y ese build no se instala en un iPhone. Es solo para development."
+        else empty end),
        (if $p.developmentClient == true
         then "\($name): developmentClient es solo para development; un build para instalar no lo lleva."
         else empty end),
-       (if $name == "demo" then
+       (if ($name | test("^demo(-|$)")) then
           (if ($env.EXPO_PUBLIC_DEMO // "") != "1"
-           then "demo: falta env.EXPO_PUBLIC_DEMO = \"1\": sin él, el build sale sin los datos de prueba y sin back."
+           then "\($name): falta env.EXPO_PUBLIC_DEMO = \"1\": sin él, el build sale sin los datos de prueba y sin back."
            else empty end)
         else
           (if ($env | has("EXPO_PUBLIC_DEMO"))
-           then "\($name): trae EXPO_PUBLIC_DEMO. Solo el perfil demo lleva los datos de prueba."
+           then "\($name): trae EXPO_PUBLIC_DEMO. Solo los perfiles demo y demo-* llevan los datos de prueba."
            else empty end),
           (($env.EXPO_PUBLIC_API_URL // "") as $url
            | if $url == "" then "\($name): falta env.EXPO_PUBLIC_API_URL con la URL de la API."
