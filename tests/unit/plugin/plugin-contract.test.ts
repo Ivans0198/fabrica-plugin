@@ -550,6 +550,17 @@ describe("planeación con Spec Kit", () => {
     });
   });
 
+  // truckconnect-api (2026-12-06): el bootstrap propuso push directo a main
+  // en un proyecto con historia y CI propia.
+  it("el bootstrap instala en un proyecto existente por rama y PR", () => {
+    const body = read("skills/bootstrap/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toContain("git switch -c chore/fabrica");
+    expect(body).toContain("git push -u origin chore/fabrica");
+    expect(body).toMatch(/gh pr create/);
+    expect(body).toMatch(/proyecto que ya exist[ií]a[^.]*rama/);
+  });
+
   // truckconnect-api #10 y #11 (2026-12-06): dos tickets de write-ticket
   // cambiaban orders.service.ts, sin blocked-by, y se hicieron en paralelo.
   it("write-ticket encadena los tickets que cambian el mismo archivo", () => {
