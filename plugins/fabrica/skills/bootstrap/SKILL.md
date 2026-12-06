@@ -482,11 +482,29 @@ se pasa del límite de vigilancia del sistema (`ENOSPC` al arrancar). Ponlos en
 el `resolver.blockList` de `metro.config.js`, junto con `.pnpm-store/` si
 pnpm deja su caché en el proyecto.
 
+En un repo nuevo, el primer commit va directo a la rama principal:
+
 ```bash
 git add -A
 git commit -m "chore: bootstrap the project shell and the factory"
 git push
 ```
+
+En un proyecto que ya existía (con historia y quizás su propia CI), la
+fábrica entra por una rama y un PR, como cualquier otro cambio: así su CI la
+prueba antes de mergearla, y la persona la revisa. Stage por ruta, solo lo que
+agregó la fábrica, nunca el código que ya estaba:
+
+```bash
+git switch -c chore/fabrica
+git add CLAUDE.md factory.json .claude/ .github/ .factory/   # lo que agregó init
+git commit -m "chore: install the factory"
+git push -u origin chore/fabrica
+gh pr create --fill
+```
+
+El merge es de la persona (truckconnect-api, 2026-12-06: el bootstrap propuso
+push directo a `main` en un repo con CI propia).
 
 No hace falta activar el auto-merge de GitHub: la etiqueta `auto-merge` de la
 fábrica no lo usa. `fabrica-backlog` y la nube esperan los checks del PR y lo

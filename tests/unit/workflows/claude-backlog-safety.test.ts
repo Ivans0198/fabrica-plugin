@@ -49,6 +49,23 @@ describe("claude-backlog.yml después del agente", () => {
     );
   });
 
+  // truckconnect-api #11 (2026-12-06): con el token rechazado, el comentario
+  // listaba causas típicas sin nombrar el token.
+  it("si la corrida falló, el comentario dice la causa que reconoce en la transcripción", () => {
+    const cred = steps.find((s) => s.id === "cred");
+    const note = steps.find((s) => s.name?.startsWith("Deja una nota"));
+    const env = (note as { env?: Record<string, string> } | undefined)?.env;
+
+    expect(cred?.run).toMatch(/echo "key=\$KEY"/);
+    expect(cred?.run).toMatch(/echo "key=ANTHROPIC_API_KEY"/);
+    expect(env?.EXEC_FILE).toBe("${{ steps.claude.outputs.execution_file }}");
+    expect(env?.CRED_KEY).toBe("${{ steps.cred.outputs.key }}");
+    expect(note?.run).toMatch(
+      /cloud-failure-reason\.sh" "\$EXEC_FILE" "\$CRED_KEY"/,
+    );
+    expect(note?.run).toMatch(/msg="\$reason/);
+  });
+
   // El gate se rinde dejando `.factory/gate-gave-up`; prohibir el PR es solo
   // texto de las reglas.
   it("si el Stop gate se rindió, la issue va a needs-human aunque haya PR", () => {

@@ -35,7 +35,7 @@ case "${1:-}" in
   one)
     n=$(number "${2:-}")
     cat <<EOF
-Process GitHub issue #$n following the issue lifecycle in CLAUDE.md, every step in order. Claim it with \`fabrica-claim $n\` and work in the path it prints. The reviewer models and the UI-review policy are in factory.json. Finish with a draft PR whose body says "Closes #$n", and check it with \`fabrica-check-done $n\`. If you are blocked, or a reviewer still has open Blocker or Major findings after round 3, give up with \`fabrica-release $n --needs-human "<why>"\`.$(language)
+Process GitHub issue #$n following the issue lifecycle in CLAUDE.md, every step in order. Claim it with \`fabrica-claim $n\` and work in the path it prints. The reviewer models and the UI-review policy are in factory.json. Finish with a draft PR whose body says "Closes #$n", and check it with \`fabrica-check-done $n --checks\`, which also waits for the PR's CI: fix anything red before you stop. If you are blocked, or a reviewer still has open Blocker or Major findings after round 3, give up with \`fabrica-release $n --needs-human "<why>"\`.$(language)
 EOF
     ;;
   *)

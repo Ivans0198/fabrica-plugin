@@ -32,6 +32,22 @@ flowchart TD
 Tu trabajo se concentra en aprobar la spec y en revisar cada PR; entre
 medio, la fábrica repite su vuelta una issue tras otra hasta vaciar la cola.
 
+## Las etiquetas
+
+Cada issue de la cola lleva etiquetas que dicen quién la trabaja y en qué va.
+
+| Etiqueta        | Qué es                                                                            | Quién la pone                                             |
+| --------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `pending`       | En la cola local: la toma `fabrica-backlog` o `/fabrica:backlog` en tu computador | La fábrica al crear la issue, o tú (mover a Todo también) |
+| `ready-for-dev` | El carril de la nube: la trabaja GitHub Actions y el local la salta               | Tú, para mandarla a la nube; quítala para devolverla      |
+| `blocked-by-N`  | Espera a que se cierre #N; ningún worker la toma antes                            | La fábrica; se quita sola al cerrarse #N                  |
+| `in-progress`   | Un worker la está trabajando                                                      | El worker                                                 |
+| `needs-human`   | El worker se rindió y dejó un comentario con el motivo                            | El worker; tú la quitas al retomarla                      |
+| `auto-merge`    | Su PR se mergea solo cuando la CI queda en verde, sin esperar tu revisión         | Tú, solo en issues de poco riesgo                         |
+
+Una issue `pending` cuyo `blocked-by-N` ya se quitó no necesita nada más:
+está lista para el siguiente `fabrica-backlog`.
+
 ## Una vez por computador
 
 Se hace una sola vez y sirve para todos tus proyectos.

@@ -180,6 +180,51 @@ vuelve a elegir su valor.
 
 ---
 
+## Parte 2.5: Traer la fábrica a un proyecto que ya existe
+
+Para un proyecto con código, historia y quizás su propia CI. La fábrica se
+instala encima: no reescribe tu código ni tu `CLAUDE.md`. Valen las mismas
+condiciones de la Parte 2 (Node y TypeScript, npm o pnpm).
+
+**Comando 1** (en la carpeta del proyecto, sin crear repo):
+
+```
+claude plugin install fabrica@fabrica-local --scope project
+```
+
+**Comando 2:**
+
+```
+claude "/fabrica:bootstrap este proyecto ya existe: [qué es y qué quieres primero, por ejemplo arreglar sus bugs]"
+```
+
+Primero mira el repo y te propone cómo instalarse, sin tocar nada:
+
+- Los comandos reales de `factory.json` (lint, tipos, tests, build), tomados
+  de tu `package.json`. Si algo no corre aquí (un e2e que pide una base de
+  datos), te lo dice en vez de inventarlo.
+- **Reglas que frenan a los workers.** Si tu `.claude/settings.json` pide
+  confirmación para `git commit` o `git push`, te las muestra: un worker sin
+  supervisión no tiene a quién preguntar. Tú decides si las quitas.
+- La instalación entra por una **rama y un PR** (`chore/fabrica`), para que tu
+  CI la pruebe antes. El merge es tuyo.
+
+Después, el tablero y las llaves de la nube como en la Parte 2.
+
+**Buscar los bugs.** La fábrica todavía no tiene un comando de auditoría.
+Pídelo en una sesión nueva, por dominio y de solo lectura:
+
+```
+claude "revisa el dominio de orders de solo lectura: lista los bugs con su evidencia y el test que falla, sin crear nada"
+```
+
+Con la lista delante, `/fabrica:write-ticket` los convierte en issues (en
+lote, con su tabla para que apruebes). Cada bug lleva primero el test que
+falla hoy; el arreglo lo hace pasar. Desde ahí, el ciclo es el de la Parte 3,
+desde el Paso 3.
+
+---
+
 ## Parte 3: Crear una funcionalidad (el ciclo que repetirás siempre)
 
 ### Paso 1: Planear 🧠

@@ -130,6 +130,17 @@ case "${1:-}" in
     n=$(issue_number "${2:-}")
     pr_declares_closes "$n" || { echo "#$n no tiene un PR con \"Closes #$n\" en su descripción." >&2; exit 1; }
     echo "✅ #$n tiene un PR con \"Closes #$n\" en su descripción."
+    # Con --checks espera la CI del PR: el worker de truckconnect-api #12
+    # terminó sin mirarla aunque la regla 7 lo pide.
+    [ "${3:-}" = "--checks" ] || exit 0
+    pr=$(gh pr list --state open --head "impl-$n" --json number --jq '.[0].number // empty' 2>/dev/null) || pr=""
+    [[ "$pr" =~ ^[0-9]+$ ]] || { echo "No encontré el PR abierto de impl-$n para leer sus checks." >&2; exit 1; }
+    echo "⏳ Esperando los checks del PR #$pr..." >&2
+    if ! automerge_wait_checks "$pr"; then
+      echo "❌ Los checks del PR #$pr no están en verde: $AUTOMERGE_WHY. Míralos con \`gh pr checks $pr\`, lee el log del rojo con \`gh run view <id> --log-failed\`, arregla, empuja y vuelve a correr \`fabrica-check-done $n --checks\`. Si solo falla \`visual / compare\` por capturas que este ticket cambia a propósito, está bien: dilo en el PR." >&2
+      exit 1
+    fi
+    echo "✅ Los checks del PR #$pr quedaron en verde."
     ;;
   *) usage ;;
 esac

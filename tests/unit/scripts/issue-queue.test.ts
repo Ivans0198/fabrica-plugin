@@ -212,6 +212,46 @@ describe("comandos de la cola", () => {
     TIMEOUT,
   );
 
+  // truckconnect-api #13 (2026-12-06): la issue tenía pending y ready-for-dev,
+  // el local la saltó y dijo solo "Backlog empty". La persona no supo que
+  // estaba en la nube.
+  it(
+    "fabrica-next-issue nombra las issues que saltó por ser de la nube",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stdout, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "13",
+        FAKE_LABELS_13: "pending ready-for-dev",
+      });
+
+      expect(code).toBe(1);
+      expect(stdout.trim()).toBe("");
+      expect(stderr).toMatch(/#13/);
+      expect(stderr).toMatch(/ready-for-dev/);
+      expect(stderr).toMatch(/nube/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fabrica-next-issue no habla de la nube si tomó una issue",
+    async () => {
+      const { repo, env } = await project();
+
+      const { stdout, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3 4",
+        FAKE_LABELS_3: "pending ready-for-dev",
+      });
+
+      expect(stdout.trim()).toBe("4");
+      expect(stderr).not.toMatch(/nube/);
+    },
+    TIMEOUT,
+  );
+
   // Revisión del 2026-11-23: con gh caído, una issue bloqueada parecía libre
   // y una cola ilegible se leía como vacía.
   it(
@@ -896,6 +936,73 @@ describe("comandos de la cola", () => {
     },
     TIMEOUT,
   );
+
+  // El worker de truckconnect-api #12 terminó sin mirar la CI de su PR
+  // ("no esperé el resultado de los checks") aunque la regla 7 lo pide. Su
+  // último paso es fabrica-check-done: con --checks, el comando espera.
+  describe("fabrica-check-done --checks", () => {
+    const withPr = {
+      FAKE_PR_COUNT: "1",
+      FAKE_HEAD_PR: "16",
+      FABRICA_AUTOMERGE_INTERVAL: "0",
+    };
+
+    it(
+      "espera a que los checks terminen y pasa si quedan en verde",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code, stdout, stderr } = await run(
+          ["done", "5", "--checks"],
+          repo,
+          { ...env, ...withPr, FAKE_CHECKS: "8 8 0" },
+        );
+
+        expect(code, stderr).toBe(0);
+        expect(stdout).toMatch(/PR #16[^\n]*verde/);
+        const checks = (await calls())
+          .split("\n")
+          .filter((l) => l.startsWith("pr checks 16"));
+        expect(checks.length).toBeGreaterThanOrEqual(3);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "falla con un check rojo y dice cómo leer su log",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code, stderr } = await run(["done", "5", "--checks"], repo, {
+          ...env,
+          ...withPr,
+          FAKE_CHECKS: "1",
+        });
+
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/PR #16/);
+        expect(stderr).toContain("--log-failed");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "sin --checks no mira la CI",
+      async () => {
+        const { repo, env } = await project();
+
+        const { code } = await run(["done", "5"], repo, {
+          ...env,
+          ...withPr,
+          FAKE_CHECKS: "1",
+        });
+
+        expect(code).toBe(0);
+        expect(await calls()).not.toMatch(/pr checks/);
+      },
+      TIMEOUT,
+    );
+  });
 
   // Cualquier PR con "Closes #5" contaba: uno de un fork, uno cerrado sin
   // mergear o el de otra rama daban la issue por entregada.

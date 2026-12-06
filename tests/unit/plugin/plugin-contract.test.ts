@@ -550,6 +550,64 @@ describe("planeación con Spec Kit", () => {
     });
   });
 
+  // truckconnect-api (2026-12-06): la guía solo tenía "proyecto NUEVO" y la
+  // migración de fabrica-template; la persona improvisó el camino.
+  it("la guía tiene el camino de un proyecto que ya existe", () => {
+    const guide = read("docs/GUIA-DE-LA-FABRICA.md");
+    const part = guide.split("## Parte 2.5")[1]?.split("\n## ")[0];
+
+    expect(part).toBeDefined();
+    expect(part).toContain("claude plugin install fabrica@fabrica-local");
+    expect(part).toContain("/fabrica:bootstrap");
+    expect(part).toMatch(/PR/);
+    expect(part).toContain("/fabrica:write-ticket");
+    expect(part).toMatch(/test que falla/);
+  });
+
+  // truckconnect-api (2026-12-06): el bootstrap propuso push directo a main
+  // en un proyecto con historia y CI propia.
+  it("el bootstrap instala en un proyecto existente por rama y PR", () => {
+    const body = read("skills/bootstrap/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toContain("git switch -c chore/fabrica");
+    expect(body).toContain("git push -u origin chore/fabrica");
+    expect(body).toMatch(/gh pr create/);
+    expect(body).toMatch(/proyecto que ya exist[ií]a[^.]*rama/);
+  });
+
+  // truckconnect-api #10 y #11 (2026-12-06): dos tickets de write-ticket
+  // cambiaban orders.service.ts, sin blocked-by, y se hicieron en paralelo.
+  it("write-ticket encadena los tickets que cambian el mismo archivo", () => {
+    const body = read("skills/write-ticket/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/Name the files it changes/);
+    expect(body).toContain("gh pr list --json files");
+    expect(body).toMatch(/share a file, the later one gets `blocked-by-N`/);
+    expect(body).toMatch(/sizes \+ files \+ dependencies/);
+  });
+
+  // truckconnect-api #13 (2026-12-06): se confundió pending con ready-for-dev
+  // y la issue se fue a la nube en vez del worker local.
+  describe("tabla de etiquetas", () => {
+    it("el manual dice qué carril es cada etiqueta de la cola", () => {
+      const manual = read("docs/MANUAL-DE-LA-FABRICA.md");
+      const section = manual.split("## Las etiquetas")[1]?.split("\n## ")[0];
+
+      expect(section).toBeDefined();
+      for (const label of [
+        "pending",
+        "ready-for-dev",
+        "in-progress",
+        "needs-human",
+        "blocked-by-N",
+        "auto-merge",
+      ])
+        expect(section).toContain(`\`${label}\``);
+      expect(section).toMatch(/pending`[^\n]*local/);
+      expect(section).toMatch(/ready-for-dev`[^\n]*nube/);
+    });
+  });
+
   // Conventional Commits en inglés, en los proyectos y en el plugin
   // (decidido el 2026-11-26).
   describe("formato de commit", () => {

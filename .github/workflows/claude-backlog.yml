@@ -172,10 +172,10 @@ jobs:
           TOKEN=$(pick "$KEY")
           if [ -n "$TOKEN" ]; then
             echo "🔑 Credencial: $KEY (token personal de $GITHUB_ACTOR)"
-            { echo "oauth=$TOKEN"; echo "api="; } >> "$GITHUB_OUTPUT"
+            { echo "oauth=$TOKEN"; echo "api="; echo "key=$KEY"; } >> "$GITHUB_OUTPUT"
           elif [ -n "$DEFAULT_API" ]; then
             echo "🔑 Credencial: ANTHROPIC_API_KEY (API key de equipo)"
-            { echo "oauth="; echo "api=$DEFAULT_API"; } >> "$GITHUB_OUTPUT"
+            { echo "oauth="; echo "api=$DEFAULT_API"; echo "key=ANTHROPIC_API_KEY"; } >> "$GITHUB_OUTPUT"
           else
             echo "::error title=Sin credencial::$GITHUB_ACTOR no tiene token ($KEY) y el repo no tiene API key de equipo"
             if [ -n "${NUM:-}" ]; then
@@ -296,9 +296,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUM: ${{ github.event.issue.number }}
+          # Solo el nombre del secreto, nunca su valor.
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          CRED_KEY: ${{ steps.cred.outputs.key }}
         run: |
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # La causa reconocida va primero (truckconnect-api #11: el token
+          # rechazado se perdía entre las causas típicas).
+          reason=""
+          if [ -n "${FABRICA:-}" ] && [ -f "$FABRICA/scripts/cloud-failure-reason.sh" ]; then
+            reason=$(bash "$FABRICA/scripts/cloud-failure-reason.sh" "$EXEC_FILE" "$CRED_KEY" || true)
+          fi
+          [ -n "$reason" ] && reason="$reason "
           msg="La corrida en la nube falló o se pasó del tiempo antes de completar este issue: $run_url. Causas típicas: la GitHub App de Claude sin instalar en el repo (github.com/apps/claude → Install), cuota o créditos agotados, un secreto sin configurar (\`FABRICA_PLUGIN_TOKEN\` si falló al traer el plugin), un error del entorno. Si alcanzó a crearse la rama del PR, el trabajo parcial está ahí. Para reintentar: resuelve la causa y vuelve a poner la etiqueta \`ready-for-dev\` (quítala primero si sigue puesta)."
+          msg="$reason$msg"
           if command -v fabrica-release >/dev/null 2>&1; then
             fabrica-release "$NUM" --needs-human "$msg" || true
           else
