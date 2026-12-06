@@ -133,7 +133,9 @@ epic:
 - **🟠 Hard to prove**: only in the epic body, unless the person asks for a
   ticket.
 
-Then `rm -rf .factory/audit`.
+Then run `rm -rf .factory/audit` alone, as a command of its own: the
+permission matches only that exact command, and chained with `&&` it is
+denied.
 
 End with the epic link, the tickets created and the decisions waiting for
 the person. Suggest `/clear` before the next domain.
