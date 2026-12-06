@@ -97,7 +97,7 @@ Pre-create every label the batch uses (`gh issue create` hard-fails on a
 missing label and would abort the batch halfway):
 
 ```bash
-for l in epic auto-merge ui-review pending "size:S" "size:M" "size:L" \
+for l in epic auto-merge ui-review pending needs-decision "size:S" "size:M" "size:L" \
          "priority:high" "priority:medium" "priority:low"; do
   gh label create "$l" 2>/dev/null || true
 done
