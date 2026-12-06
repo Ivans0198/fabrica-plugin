@@ -212,6 +212,46 @@ describe("comandos de la cola", () => {
     TIMEOUT,
   );
 
+  // truckconnect-api #13 (2026-12-06): la issue tenía pending y ready-for-dev,
+  // el local la saltó y dijo solo "Backlog empty". La persona no supo que
+  // estaba en la nube.
+  it(
+    "fabrica-next-issue nombra las issues que saltó por ser de la nube",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stdout, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "13",
+        FAKE_LABELS_13: "pending ready-for-dev",
+      });
+
+      expect(code).toBe(1);
+      expect(stdout.trim()).toBe("");
+      expect(stderr).toMatch(/#13/);
+      expect(stderr).toMatch(/ready-for-dev/);
+      expect(stderr).toMatch(/nube/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fabrica-next-issue no habla de la nube si tomó una issue",
+    async () => {
+      const { repo, env } = await project();
+
+      const { stdout, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3 4",
+        FAKE_LABELS_3: "pending ready-for-dev",
+      });
+
+      expect(stdout.trim()).toBe("4");
+      expect(stderr).not.toMatch(/nube/);
+    },
+    TIMEOUT,
+  );
+
   // Revisión del 2026-11-23: con gh caído, una issue bloqueada parecía libre
   // y una cola ilegible se leía como vacía.
   it(

@@ -216,7 +216,7 @@ is_cloud_lane() {  # issue number -> 0 if it belongs to the cloud
 next_issue() {  # -> first eligible pending issue number, or empty
   # Skips issues already assigned to someone else (their claim is respected)
   # and the ones in the cloud's lane.
-  local lane=() list
+  local lane=() list cloud=""
   [ -n "$ONLY_LABEL" ] && lane=(--label "$ONLY_LABEL")
   for prio in "priority:high" "priority:medium" "priority:low" ""; do
     local pf=()
@@ -229,10 +229,16 @@ next_issue() {  # -> first eligible pending issue number, or empty
       return 1
     fi
     for n in $(printf '%s\n' "$list" | sort -n); do
-      is_cloud_lane "$n" && continue
+      if is_cloud_lane "$n"; then cloud="$cloud #$n"; continue; fi
       if ! is_blocked "$n"; then echo "$n"; return; fi
     done
   done
+  # Sin nada que tomar, decir cuáles saltó por ser de la nube: si no, la
+  # persona lee "vacía" y no sabe que la issue está en otro carril
+  # (truckconnect-api #13, 2026-12-06).
+  if [ -n "$cloud" ]; then
+    echo "ℹ En la nube (ready-for-dev):$cloud. El local no las toma; para dárselas, quita ready-for-dev." >&2
+  fi
 }
 
 # Labels an issue needs-human, unassigns it, moves its board card to Blocked
