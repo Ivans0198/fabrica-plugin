@@ -246,9 +246,11 @@ worker_output_file() {  # issue number
 }
 
 # La línea del aviso de límite de uso de la cuenta, o nada. Solo cuenta al
-# principio de una línea: un resumen que lo cita no es el aviso.
+# principio de una línea: un resumen que lo cita no es el aviso. También el
+# corte del modo auto cuando su clasificador no contesta: es del servicio,
+# no del ticket (truckconnect-api #45, 2026-12-07).
 usage_limit_line() {  # issue number
-  grep -m1 -E "^(You've hit your [^·]*limit|Claude AI usage limit reached)" \
+  grep -m1 -E "^(You've hit your [^·]*limit|Claude AI usage limit reached|Auto mode is unavailable)" \
     "$(worker_output_file "$1")" 2>/dev/null || true
 }
 
@@ -261,9 +263,11 @@ handle_worker_exit() {  # issue number, wait's exit status
   # con su rama, y main() para el lote (truckconnect-mobile #6, 2026-11-26).
   limit=$(usage_limit_line "$n")
   if [ -n "$limit" ]; then
-    echo "⏸ Límite de uso de la cuenta en #$n: la devuelvo a la cola"
+    local why="el límite de uso de la cuenta"
+    case "$limit" in Auto*) why="el modo auto, que dejó de contestar" ;; esac
+    echo "⏸ Se cortó por $why en #$n: la devuelvo a la cola"
     release_to_queue "$n"
-    gh issue comment "$n" --body "🤖 **El worker se cortó por el límite de uso de la cuenta** (\`$limit\`). No es una falla: la issue volvió a la cola y su trabajo sigue en la rama \`impl-$n\` (último commit: \`$(git -C "$(worktree_dir_for "$n")" log --oneline -1 2>/dev/null || echo "sin commits")\`). El próximo \`fabrica-backlog\` la retoma desde ahí." || true
+    gh issue comment "$n" --body "🤖 **El worker se cortó por $why** (\`$limit\`). No es una falla: la issue volvió a la cola y su trabajo sigue en la rama \`impl-$n\` (último commit: \`$(git -C "$(worktree_dir_for "$n")" log --oneline -1 2>/dev/null || echo "sin commits")\`). El próximo \`fabrica-backlog\` la retoma desde ahí." || true
     USAGE_LIMIT_HIT="$limit"
     return 0
   fi
@@ -446,7 +450,7 @@ main() {
     handle_worker_exit "$N" "$WORKER_EXIT_CODE"
     TICKET_OUTCOME_RECORDED=1
     if [ -n "${USAGE_LIMIT_HIT:-}" ]; then
-      echo "⏸ Paro el lote por el límite de uso de la cuenta: $USAGE_LIMIT_HIT. Vuelve a correr fabrica-backlog después. Processed: $((PROCESSED + 1))"
+      echo "⏸ Paro el lote por un corte del servicio: $USAGE_LIMIT_HIT. Vuelve a correr fabrica-backlog después. Processed: $((PROCESSED + 1))"
       exit 0
     fi
     [ "$WORKER_EXIT_CODE" -eq 0 ] && maybe_automerge "$N" "$START_LABELS"
