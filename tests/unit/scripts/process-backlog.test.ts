@@ -2546,6 +2546,23 @@ describe("límite de uso de la cuenta", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // truckconnect-api #45 (2026-12-07): el clasificador del modo auto dejó
+  // de contestar y el worker se cortó. Tampoco lo resuelve una persona.
+  it(
+    "trata igual el corte del modo auto sin veredicto",
+    async () => {
+      const { stdout, log } = await exitWith(
+        "Auto mode is unavailable — the server returned no safety verdict for the last 10 responses, so Claude stopped. Send a message to try again, or switch out of auto mode.\nExecution error\n",
+      );
+
+      expect(log).not.toMatch(/needs-human/);
+      expect(log).toMatch(/--add-label pending/);
+      expect(log).toMatch(/issue comment 42 .*modo auto/s);
+      expect(stdout).toMatch(/LIMIT=Auto mode is unavailable/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   it(
     "un resumen que solo cita el aviso a mitad de línea sigue siendo una falla",
     async () => {
