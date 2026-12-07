@@ -647,18 +647,20 @@ describe("planeación con Spec Kit", () => {
       expect(body()).toContain("fabrica-task-status");
     });
 
-    // truckconnect-api (2026-12-07): dejó los borradores en /tmp y no tuvo
-    // permiso para borrarlos.
-    it("los borradores van en .factory/audit/ y se borran al terminar", () => {
-      expect(body()).toContain(".factory/audit/");
-      expect(body()).toContain("rm -rf .factory/audit");
-      expect(body()).not.toContain("/tmp/");
-    });
+    // truckconnect-api (2026-12-07): los borradores en /tmp no se podían
+    // borrar, y en .factory/audit/ el modo auto negó `rm -rf` aun con la
+    // regla exacta permitida. Van dentro del worktree de la auditoría, que
+    // se borra al final con git worktree remove.
+    it("los borradores van en el worktree de la auditoría, que se borra al final", () => {
+      const raw = read("skills/audit/SKILL.md");
+      const tickets = raw.split("## 5. The tickets")[1] ?? "";
 
-    // truckconnect-api (2026-12-07): con la regla exacta ya permitida, el
-    // agente lo encadenó con && y el modo auto lo negó otra vez.
-    it("borra los borradores con el comando solo, sin encadenarlo", () => {
-      expect(body()).toMatch(/`rm -rf \.factory\/audit` alone/);
+      expect(body()).toContain(".claude/worktrees/audit-<domain>/drafts/");
+      expect(tickets).toContain(
+        "git worktree remove --force .claude/worktrees/audit-<domain>",
+      );
+      expect(body()).not.toContain("rm -rf");
+      expect(body()).not.toContain("/tmp/");
     });
 
     it("no deja informe en el repo", () => {
