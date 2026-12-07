@@ -86,6 +86,12 @@ these tests and never push the worktree. Then classify:
   evidence and say why a unit test does not catch it.
 - ⚪ **Dismissed**: the test passes. It was not a bug; say so in one line.
 
+Once a suspect is classified, move its test out of the test folders into
+`.claude/worktrees/audit-<domain>/drafts/` as `<name>.spec.ts.txt` (any
+extension the runner ignores). The Stop gate runs the whole suite, and a
+proof test fails on purpose: left in place, it stops you from ending the
+turn. The text stays as written for the ticket.
+
 Keep the worktree until the end of step 5: the ticket drafts go in it.
 
 ## 4. The table ⟵ stop here
