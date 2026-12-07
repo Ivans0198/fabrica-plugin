@@ -663,6 +663,19 @@ describe("planeación con Spec Kit", () => {
       expect(body()).not.toContain("/tmp/");
     });
 
+    // truckconnect-api (2026-12-07, audit de compliance): el Stop gate corrió
+    // la suite en el worktree de la auditoría y la frenaron los tests de
+    // prueba, que fallan a propósito. Después de correrlos, salen de las
+    // rutas de tests a drafts/ como texto.
+    it("los tests de prueba pasan a drafts/ como texto después de correrlos", () => {
+      const raw = read("skills/audit/SKILL.md");
+      const proof = (raw.split("## 3. Proof")[1] ?? "").split("## 4.")[0];
+
+      expect(proof).toContain("drafts/");
+      expect(proof).toContain(".txt");
+      expect(proof).toMatch(/Stop gate/);
+    });
+
     it("no deja informe en el repo", () => {
       expect(body()).toMatch(/no report file/i);
     });
