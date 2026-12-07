@@ -86,11 +86,7 @@ these tests and never push the worktree. Then classify:
   evidence and say why a unit test does not catch it.
 - ⚪ **Dismissed**: the test passes. It was not a bug; say so in one line.
 
-When done:
-
-```bash
-git worktree remove --force .claude/worktrees/audit-<domain>
-```
+Keep the worktree until the end of step 5: the ticket drafts go in it.
 
 ## 4. The table ⟵ stop here
 
@@ -113,8 +109,10 @@ with the chosen behavior).
 
 ## 5. The tickets
 
-Write the bodies in `.factory/audit/` (ignored by git), never in `/tmp`:
-it is inside the project, so you can delete it when done.
+Write the bodies in `.claude/worktrees/audit-<domain>/drafts/`, never in
+`/tmp` or elsewhere in the project: removing the worktree removes them too,
+with nothing to delete by hand (auto mode refuses a recursive `rm` even
+when a rule allows it).
 
 With the OK, create an epic for the audit
 (`fabrica-epic create "[Epic] Audit: <domain> (<YYYY-MM>)" <body-file>`, with
@@ -133,9 +131,13 @@ epic:
 - **🟠 Hard to prove**: only in the epic body, unless the person asks for a
   ticket.
 
-Then run `rm -rf .factory/audit` alone, as a command of its own: the
-permission matches only that exact command, and chained with `&&` it is
-denied.
+Then remove the worktree, drafts included, as a command of its own:
+
+```bash
+git worktree remove --force .claude/worktrees/audit-<domain>
+```
+
+If the person drops the audit at the table, remove it there instead.
 
 End with the epic link, the tickets created and the decisions waiting for
 the person. Suggest `/clear` before the next domain.
