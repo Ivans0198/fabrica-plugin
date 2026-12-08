@@ -238,6 +238,63 @@ describe("comandos de la cola", () => {
     TIMEOUT,
   );
 
+  // truckconnect-api #84 (2026-12-08): para retrabajar una sola issue sin que
+  // el lote tomara otra de la cola, hubo que usar ONLY_MINE porque era la
+  // única asignada. ONLY_ISSUE=N lo dice directo.
+  it(
+    "con ONLY_ISSUE, fabrica-next-issue da solo esa issue aunque haya otras antes",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stdout } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3 4 5",
+        ONLY_ISSUE: "5",
+      });
+
+      expect(code).toBe(0);
+      expect(stdout.trim()).toBe("5");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "con ONLY_ISSUE, si esa issue no está en la cola no da otra y dice por qué",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stdout, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3 4",
+        ONLY_ISSUE: "7",
+      });
+
+      expect(code).toBe(1);
+      expect(stdout.trim()).toBe("");
+      expect(stderr).toMatch(/#7/);
+      expect(stderr).toMatch(/pending/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "con ONLY_ISSUE, una issue bloqueada no se toma",
+    async () => {
+      const { repo, env } = await project();
+
+      const { stdout } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3 4",
+        FAKE_LABELS_4: "pending blocked-by-9",
+        FAKE_STATE_9: "OPEN",
+        ONLY_ISSUE: "4",
+      });
+
+      expect(stdout.trim()).toBe("");
+    },
+    TIMEOUT,
+  );
+
   it(
     "fabrica-next-issue no habla de la nube si tomó una issue",
     async () => {

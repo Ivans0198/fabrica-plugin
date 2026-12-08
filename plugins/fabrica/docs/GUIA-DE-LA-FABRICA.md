@@ -420,7 +420,8 @@ necesitas tener listo.
 - **Cómo:** dentro de `claude`, `/fabrica:backlog con workers`; o en la
   terminal, `fabrica-backlog`. Con variables limitas lo que toma:
   `MAX_ISSUES=3` (10 por defecto), `ONLY_LABEL=area:billing` (un carril),
-  `ONLY_MINE=1` (solo lo asignado a ti). Por ejemplo,
+  `ONLY_MINE=1` (solo lo asignado a ti), `ONLY_ISSUE=84` (solo esa issue,
+  por ejemplo para rehacer su PR). Por ejemplo,
   `MAX_ISSUES=3 fabrica-backlog`.
 - **Qué pasa:** lanza un `claude -p` por issue, de a uno, cada uno en su
   carpeta, hasta vaciar la cola o llegar al máximo. Al terminar, resume por

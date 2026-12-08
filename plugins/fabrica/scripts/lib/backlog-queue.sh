@@ -5,8 +5,8 @@
 # dependan de que el modelo se acuerde.
 #
 # Se carga con `source`, después de factory-config.sh. Espera definidas:
-# SCRIPT_DIR (la carpeta scripts/ del plugin), PLUGIN_ROOT, ME, ONLY_LABEL y
-# ONLY_MINE.
+# SCRIPT_DIR (la carpeta scripts/ del plugin), PLUGIN_ROOT, ME, ONLY_LABEL,
+# ONLY_MINE y ONLY_ISSUE.
 
 # Lo que el worker necesita ver en su worktree. El worktree sale de
 # origin/<base> (o del último commit, sin remoto), así que un cambio sin
@@ -230,11 +230,16 @@ next_issue() {  # -> first eligible pending issue number, or empty
       echo "❌ No pude leer la cola con gh issue list (red, cuota o sesión de gh)." >&2
       return 1
     fi
+    [ -n "${ONLY_ISSUE:-}" ] && list=$(printf '%s\n' "$list" | grep -x "$ONLY_ISSUE" || true)
     for n in $(printf '%s\n' "$list" | sort -n); do
       if is_cloud_lane "$n"; then cloud="$cloud #$n"; continue; fi
       if ! is_blocked "$n"; then echo "$n"; return; fi
     done
   done
+  # Con ONLY_ISSUE no se toma otra: decir por qué esa no salió.
+  if [ -n "${ONLY_ISSUE:-}" ]; then
+    echo "ℹ #$ONLY_ISSUE no se puede tomar: tiene que estar abierta con pending, sin bloqueos, sin ready-for-dev y sin otro assignee." >&2
+  fi
   # Sin nada que tomar, decir cuáles saltó por ser de la nube: si no, la
   # persona lee "vacía" y no sabe que la issue está en otro carril
   # (truckconnect-api #13, 2026-12-06).

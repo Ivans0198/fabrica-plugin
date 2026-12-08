@@ -57,7 +57,7 @@ cd <ruta del worktree> && claude "/fabrica:backlog N"
 
 Para que la cola avance sin nadie mirando, en esta máquina. Muestra el comando
 con las variables que la persona haya pedido (`MAX_ISSUES`, `ONLY_LABEL`,
-`ONLY_MINE`):
+`ONLY_MINE`, `ONLY_ISSUE`):
 
 ```bash
 fabrica-backlog

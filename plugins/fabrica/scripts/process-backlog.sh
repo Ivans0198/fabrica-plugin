@@ -83,6 +83,7 @@ WORKER_DISALLOWED_TOOLS=$(grep -v '^[[:space:]]*#' "$WORKER_DISALLOWED_TOOLS_FIL
 [ -n "$WORKER_DISALLOWED_TOOLS" ] || { echo "❌ $WORKER_DISALLOWED_TOOLS_FILE no lista ninguna herramienta" >&2; exit 1; }
 ONLY_LABEL="${ONLY_LABEL:-}"   # opcional: partir el backlog por carril (ej. ONLY_LABEL=area:billing)
 ONLY_MINE="${ONLY_MINE:-}"     # opcional: ONLY_MINE=1 → SOLO tickets asignados a mí (ignora el pozo común)
+ONLY_ISSUE="${ONLY_ISSUE:-}"   # opcional: ONLY_ISSUE=N → solo esa issue (por ejemplo, para retrabajar su PR)
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
 PROCESSED=0
 # PID del worker que lanzó run_worker. Nunca se hereda: Claude Code exporta
@@ -92,6 +93,7 @@ WORKER_PID=""
 echo "🏭 Worker model: $WORKER_MODEL (configurable en factory.json → models.worker)"
 [ -n "$ONLY_LABEL" ] && echo "🔀 Carril: solo issues con label '$ONLY_LABEL'"
 [ -n "$ONLY_MINE" ] && echo "🎯 Modo estricto: solo tickets asignados a mí"
+[ -n "$ONLY_ISSUE" ] && echo "🎯 Solo la issue #$ONLY_ISSUE"
 [ -n "$ME" ] && echo "👤 Corriendo como: $ME (reclamo por assignee activo)"
 
 PLUGIN_ROOT="${FABRICA_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
