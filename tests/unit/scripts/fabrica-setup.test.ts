@@ -527,6 +527,28 @@ describe("fabrica-setup check", () => {
   );
 
   it(
+    "manda a git pull cuando origin ya tiene la versión del plugin",
+    () => {
+      const origin = gitRepo();
+      mkdirSync(path.join(origin, ".factory"));
+      writeFileSync(path.join(origin, ".factory/version"), "9.9.9\n");
+      const id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+      spawnSync("git", ["add", ".factory/version"], { cwd: origin });
+      spawnSync("git", [...id, "commit", "-q", "-m", "v"], { cwd: origin });
+      const dir = gitRepo();
+      setup(dir, ["init"]);
+      spawnSync("git", ["remote", "add", "origin", origin], { cwd: dir });
+
+      const { code, out } = setup(dir, ["check"], newerPlugin("9.9.9", ""));
+
+      expect(code).not.toBe(0);
+      expect(out).toMatch(/git pull/);
+      expect(out).not.toMatch(/fabrica-setup refresh/);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "falla mientras quede un .fabrica-new sin combinar",
     () => {
       const dir = gitRepo();

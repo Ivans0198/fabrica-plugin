@@ -403,12 +403,27 @@ warn_old_devcontainer() {
   echo "  ⚠ $firewall es de antes de la 0.5.0: fabrica-backlog no correrá con bypass dentro del contenedor. Regenéralo con fabrica-devcontainer --force (repite tus --feature y --domain), revisa el diff y reconstruye el contenedor."
 }
 
+# Si la actualización ya se mergeó en GitHub, al checkout le falta un pull, no
+# un refresh: un refresh ahí abriría otra rama con lo mismo.
+version_fix() {
+  local base remote
+  base=$(sed -n 's/.*"baseBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' factory.json 2>/dev/null | head -n 1)
+  base=${base:-main}
+  git fetch -q origin "$base" 2>/dev/null || true
+  remote=$(git show "origin/$base:$VERSION_FILE" 2>/dev/null | tr -d '\r\n')
+  if [ "$remote" = "$1" ]; then
+    echo "origin/$base ya está en $1. Corre: git pull"
+  else
+    echo "Corre: fabrica-setup refresh"
+  fi
+}
+
 cmd_check() {
   local want have pending stale
   want=$(plugin_version)
   [ -f "$VERSION_FILE" ] || die "Este proyecto no tiene la fábrica instalada. Corre: fabrica-setup init"
   have=$(project_version)
-  [ "$have" = "$want" ] || die "El proyecto está en fabrica $have y el plugin instalado es $want. Corre: fabrica-setup refresh"
+  [ "$have" = "$want" ] || die "El proyecto está en fabrica $have y el plugin instalado es $want. $(version_fix "$want")"
   pending=$(pending_merges)
   [ -z "$pending" ] || die "Hay versiones nuevas sin combinar:
 $pending
