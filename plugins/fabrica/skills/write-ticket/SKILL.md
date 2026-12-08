@@ -69,9 +69,16 @@ the template below.
 By default, show the ticket for confirmation, then create it:
 
 ```bash
-gh issue create --title "..." --body-file /tmp/ticket.md \
-  --label "pending,priority:medium,size:S"
+gh issue create --title "..." --label "pending,priority:medium,size:S" \
+  --body-file - <<'EOF'
+<the body>
+EOF
 ```
+
+The body goes through stdin, never through a file: a temporary file or one in
+the project is one more thing to delete, and auto mode refuses a recursive
+`rm`. Rewriting an existing issue (a decided `needs-decision`) works the
+same way: `gh issue edit N --body-file - <<'EOF'`.
 
 ## Batch mode (several loose tickets at once)
 

@@ -604,6 +604,17 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/sizes \+ files \+ dependencies/);
   });
 
+  // truckconnect-api #117 y #118 (2026-12-08): los cuerpos quedaron en
+  // /tmp/tickets-106/ y el modo auto negó el rm -rf; hubo que borrar
+  // archivo por archivo.
+  it("write-ticket pasa el cuerpo por stdin, sin archivos que borrar", () => {
+    const raw = read("skills/write-ticket/SKILL.md");
+
+    expect(raw).not.toContain("/tmp");
+    expect(raw).toContain("--body-file - <<'EOF'");
+    expect(raw).toMatch(/gh issue edit N --body-file -/);
+  });
+
   // fabrica:audit, diseñado el 2026-12-07 con la persona después de la
   // fase 9: en truckconnect-api la revisión por dominio encontró bugs reales,
   // pero ninguno traía su test que falla, y los tickets tomaron decisiones
