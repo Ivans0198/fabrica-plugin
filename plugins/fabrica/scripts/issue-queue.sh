@@ -38,6 +38,7 @@ cd "$ROOT"
 PLUGIN_ROOT="${FABRICA_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 ONLY_LABEL="${ONLY_LABEL:-}"
 ONLY_MINE="${ONLY_MINE:-}"
+ONLY_ISSUE="${ONLY_ISSUE:-}"
 # shellcheck source=lib/factory-config.sh
 source "$SCRIPT_DIR/lib/factory-config.sh"
 # shellcheck source=lib/backlog-queue.sh
