@@ -380,6 +380,47 @@ describe("planeación con Spec Kit", () => {
     expect(rule).toMatch(/corredor de tests/);
   });
 
+  // truckconnect-admin (2026-12-10): `claude -p` en una carpeta que nunca se
+  // abrió en modo interactivo ignora sus permisos ("workspace has not been
+  // trusted"), y la guía no lo decía.
+  it("la guía pide abrir claude una vez en un proyecto existente y aceptar la confianza", () => {
+    const part = read("docs/GUIA-DE-LA-FABRICA.md")
+      .split("## Parte 2.5")[1]!
+      .split("## Parte 3")[0]!
+      .replace(/\s+/g, " ");
+
+    expect(part).toMatch(/diálogo de confianza/);
+    expect(part).toMatch(/permisos/);
+  });
+
+  // truckconnect-admin (2026-12-10): el bootstrap necesitaba `pnpm add` y el
+  // repo lo dejaba en `ask`; en `claude -p` no hubo a quién preguntar, el
+  // gate bloqueó hasta rendirse y terminó sin commit.
+  it("la propuesta del bootstrap avisa los comandos que el repo deja en ask", () => {
+    const proposal = read("skills/bootstrap/SKILL.md")
+      .split("### 0.4 La propuesta de cáscara")[1]!
+      .split("## Fase 1")[0]!
+      .replace(/\s+/g, " ");
+
+    expect(proposal).toMatch(/Comandos que el repo deja en confirmación/);
+    expect(proposal).toMatch(/pnpm add/);
+    expect(proposal).toMatch(/antes de arrancar/);
+  });
+
+  // truckconnect-admin PR #1 (2026-12-10): "espera tu merge" con checks y
+  // visual en rojo, sin decirlo; y la CI roja por un test que ya fallaba.
+  it("el bootstrap lee los checks del PR y dice cuáles están en rojo antes del merge", () => {
+    const verify = read("skills/bootstrap/SKILL.md")
+      .split("## Fase 3: Verificación real y commit")[1]!
+      .split("## Fase 4")[0]!
+      .replace(/\s+/g, " ");
+
+    expect(verify).toMatch(/fabrica-check-done N --checks|gh pr checks/);
+    expect(verify).toMatch(/nunca digas que el PR espera el merge/i);
+    expect(verify).toMatch(/ya fallaba/);
+    expect(verify).toMatch(/descripción del PR/);
+  });
+
   // Metro desde la raíz vigilaba los node_modules de cada worktree y se pasaba
   // del límite de inotify: ENOSPC al arrancar (truckconnect-mobile, 2026-11-26).
   it("el bootstrap excluye los worktrees también del bundler que vigila archivos", () => {

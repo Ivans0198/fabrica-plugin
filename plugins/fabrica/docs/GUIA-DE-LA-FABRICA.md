@@ -192,6 +192,11 @@ condiciones de la Parte 2 (Node y TypeScript, npm o pnpm).
 claude plugin install fabrica@fabrica-local --scope project
 ```
 
+**Una vez:** abre `claude` en la carpeta del proyecto y acepta el diálogo de
+confianza ("Do you trust the files in this folder?"). Sin eso, las sesiones
+sin supervisión (`claude -p`, los workers) ignoran los permisos del
+`.claude/settings.json` del proyecto.
+
 **Comando 2:**
 
 ```

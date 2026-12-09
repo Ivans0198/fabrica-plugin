@@ -137,7 +137,15 @@ Show ONE block and wait for an explicit OK. In this order:
    correr los workers con `bypassPermissions`, sin preguntas. Fuera de un
    contenedor, `fabrica-backlog` no acepta ese modo. Recomiéndalo si van a
    dejar workers corriendo solos; sin él, los workers usan el modo `auto`.
-7. **Lo que pasa después**: las tres fases restantes, una línea cada una.
+7. **Comandos que el repo deja en confirmación**: en un proyecto que ya
+   existía, lee `.claude/settings.json` y lista los comandos que vas a
+   necesitar y que están en `ask` o `deny` (`pnpm add`, `npm install`,
+   `git commit`, `git push`, `gh pr create`). Pide que los permita o que
+   los corra antes de arrancar: en una sesión sin supervisión (`claude -p`)
+   nadie contesta la confirmación, el typecheck queda rojo por un paquete
+   que falta y el bootstrap termina sin commit (truckconnect-admin,
+   2026-12-10).
+8. **Lo que pasa después**: las tres fases restantes, una línea cada una.
 
 > **Regla de la cáscara: solo entra lo inevitable.** Framework, runner de
 > tests, linter y typechecker siempre. Un servicio externo (BD, auth) entra
@@ -515,6 +523,19 @@ gh pr create --fill
 El merge es de la persona (truckconnect-api, 2026-12-06: el bootstrap propuso
 push directo a `main` en un repo con CI propia).
 
+**Antes del reporte, lee los checks del PR.** Espera a que terminen
+(`gh pr checks <número> --watch`) y lee el log de cada uno en rojo
+(`gh run view <id> --log-failed`). Arregla lo que sea de la fábrica (una
+captura base que no coincide con la del CI, un comando mal escrito) y vuelve
+a empujar. Nunca digas que el PR espera el merge sin decir antes qué checks
+están en rojo y por qué (truckconnect-admin PR #1, 2026-12-10).
+
+**Un test que ya fallaba antes de la fábrica** deja la CI del PR en rojo,
+y la de la rama principal también. No lo arregles en esta rama ni lo
+escondas: dilo en la descripción del PR (cuál, desde cuándo falla en la
+rama principal, que no es de la fábrica) y en el reporte, y ofrece su
+ticket como el primero del handoff. La persona decide si mergea así.
+
 No hace falta activar el auto-merge de GitHub: la etiqueta `auto-merge` de la
 fábrica no lo usa. `fabrica-backlog` y la nube esperan los checks del PR y lo
 mergean ellos, también en un repo privado gratis.
@@ -524,8 +545,8 @@ Metro, un emulador), apágalo antes del reporte o déjalo suelto de la sesión,
 como dicen las reglas: si queda como hijo de la sesión, `claude -p` no
 termina.
 
-**Reporta al salir:** los cuatro checks con su resultado real y el commit
-pusheado.
+**Reporta al salir:** los cuatro checks con su resultado real, el commit
+pusheado y, si hay PR, cada check de la CI con su resultado.
 
 ---
 
