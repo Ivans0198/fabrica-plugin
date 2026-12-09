@@ -17,6 +17,10 @@
 #   - ninguna variable de env tiene nombre de secreto: eas.json se commitea
 #     y EXPO_PUBLIC_* queda dentro del APK. Los secretos van con
 #     `eas env:create`, que corre la persona.
+# Y avisa, sin fallar, cuando una variante (env.APP_VARIANT) va a la tienda
+# sin submit.<perfil>.ios.ascAppId: eas submit evalúa app.config sin el env
+# del perfil de build y crearía la app de App Store Connect con el bundle de
+# producción. Apple descarta el build sin mostrarlo en TestFlight.
 # Resuelve "extends" entre perfiles.
 #
 # Sale con 0 si todo cumple, 1 con la lista de problemas, 64 si el uso está mal.
@@ -90,6 +94,25 @@ problems=$(jq -r --arg list "$profiles" '
         | "\($name): env.\(.) parece un secreto. eas.json se commitea y EXPO_PUBLIC_* queda dentro del APK: la persona lo carga con eas env:create.")
     )
 ' "$eas")
+
+warnings=$(jq -r --arg list "$profiles" '
+  def resolved($name; $seen):
+    (.build[$name] // {}) as $p
+    | if ($p.extends // null) != null and ($seen | index($p.extends) | not)
+      then resolved($p.extends; $seen + [$name]) * ($p | del(.extends))
+      else $p | del(.extends) end;
+  . as $root
+  | $list | split("\n")[] | select(length > 0) as $name
+  | ($root | resolved($name; [])) as $p
+  | select(($p.distribution // "store") == "store"
+           and ($p.env.APP_VARIANT // "") != ""
+           and (($root.submit[$name].ios.ascAppId // "") | tostring) == "")
+  | "\($name): falta submit.\($name).ios.ascAppId. Sin él, eas submit crea la app de App Store Connect con el bundle de producción y Apple descarta el build de la variante sin mostrarlo. Antes del primer envío, la persona crea la app en App Store Connect (Apps, +, New App) con el bundle id de la variante, y su número (el de /apps/<número>/ en la URL) va en ascAppId."
+' "$eas")
+if [ -n "$warnings" ]; then
+  echo "⚠️  Antes de enviar a la tienda:" >&2
+  printf '%s\n' "$warnings" | sed 's/^/  - /' >&2
+fi
 
 if [ -n "$problems" ]; then
   echo "❌ eas.json no está listo para el build:" >&2

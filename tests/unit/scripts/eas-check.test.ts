@@ -257,6 +257,37 @@ describe("fabrica-eas-check", () => {
   );
 
   it(
+    "avisa cuando una variante va a la tienda sin ascAppId: eas submit crearía la app con el bundle de producción",
+    async () => {
+      // truckconnect-mobile, 2026-12-09: eas submit evalúa app.config sin el
+      // env del perfil de build, creó la app de App Store Connect con el
+      // bundle de producción y Apple descartó el build .demo sin mostrarlo.
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["demo-testflight"] = {
+        extends: "demo",
+        distribution: "store",
+      };
+      let repo = await project(eas);
+      let result = await run(["demo-testflight"], repo);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stderr).toMatch(
+        /demo-testflight: falta submit\.demo-testflight\.ios\.ascAppId/,
+      );
+      expect(result.stderr).toMatch(/New App/);
+      await rm(dir, { recursive: true, force: true });
+
+      (eas as Record<string, unknown>).submit = {
+        "demo-testflight": { ios: { ascAppId: "1234567890" } },
+      };
+      repo = await project(eas);
+      result = await run(["demo-testflight"], repo);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stderr).not.toMatch(/ascAppId/);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "un perfil demo-* sin EXPO_PUBLIC_DEMO=1 falla, y uno que solo empieza con demo no es demo",
     async () => {
       const eas = clone();
