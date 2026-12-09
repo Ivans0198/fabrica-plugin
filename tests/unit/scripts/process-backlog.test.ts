@@ -2200,6 +2200,25 @@ exit 0
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // `claude plugin update fabrica` solo no trae la versión nueva: el catálogo
+  // del marketplace seguía viejo (truckconnect-mobile, 2026-12-09).
+  it(
+    "con otra versión instalada, pide actualizar el marketplace y el plugin en su scope",
+    async () => {
+      const binDir = await prepare(PLUGIN_VERSION);
+
+      const { stderr } = await check(binDir, [installed({ version: "0.0.9" })]);
+
+      expect(stderr).toContain(
+        "claude plugin marketplace update fabrica-local",
+      );
+      expect(stderr).toContain(
+        "claude plugin update fabrica@fabrica-local --scope project",
+      );
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   it(
     "para cuando el proyecto no está al día con el plugin",
     async () => {

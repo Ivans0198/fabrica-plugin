@@ -97,14 +97,23 @@ check_plugin_ready() {
     | if ($p | length) == 0 then "missing"
       elif ($on | length) == 0 then "disabled"
       elif any($on[]; .version == $want) then "ok"
-      else "version " + ([$on[].version] | join(", "))
+      else "version " + ([$on[].version] | join(", ")) + "|" + $on[0].id + "|" + ($on[0].scope // "")
       end' 2>/dev/null | tr -d '\r') || state="missing"
   case "$state" in
     ok) return 0 ;;
     disabled)
       echo "❌ El plugin fabrica está instalado pero deshabilitado. Corre: claude plugin enable fabrica" >&2 ;;
     version*)
-      echo "❌ El plugin fabrica instalado es ${state#version } y este proyecto usa $want. Corre: claude plugin update fabrica" >&2 ;;
+      # Sin actualizar antes el marketplace, `claude plugin update` no ve la
+      # versión nueva.
+      local versions id scope
+      IFS='|' read -r versions id scope <<<"${state#version }"
+      {
+        echo "❌ El plugin fabrica instalado es $versions y este proyecto usa $want. Corre:"
+        echo "  claude plugin marketplace update ${id#*@}"
+        echo "  claude plugin update $id${scope:+ --scope $scope}"
+        echo "Y reinicia Claude Code."
+      } >&2 ;;
     *)
       echo "❌ El plugin fabrica no está instalado: los workers correrían sin Stop gate ni revisores. Corre: claude plugin install fabrica@<marketplace> --scope project" >&2 ;;
   esac
@@ -679,6 +688,18 @@ ensure_branch_in_place() {  # issue number
 # La rama local se borra solo si ya está en la base; un PR mergeado con
 # squash la deja afuera, y entonces se avisa en vez de borrar trabajo.
 # Con "dry-run" como argumento solo lista. Imprime en stdout lo que borra.
+# ¿La rama impl-N entró con un PR mergeado con squash? El squash deja en la
+# base un commit nuevo, así que la rama no es ancestro. Cuenta solo si la
+# punta local es la que el PR tenía al mergearse: un commit posterior se
+# perdería.
+merged_by_squash() {  # issue number
+  local n="$1" oid
+  oid=$(gh pr list --head "impl-$n" --state merged --json headRefName,headRefOid,state \
+    --jq "[.[] | select(.state == \"MERGED\" and .headRefName == \"impl-$n\")][0].headRefOid // empty" \
+    2>/dev/null) || return 1
+  [ -n "$oid" ] && [ "$oid" = "$(git rev-parse -q --verify "impl-$n" 2>/dev/null)" ]
+}
+
 cleanup_worktrees() {  # [dry-run]
   local dry="${1:-}" dir n state base_ref
   # El merge pasa en GitHub: sin traer la base, una rama ya mergeada parece
@@ -704,11 +725,12 @@ cleanup_worktrees() {  # [dry-run]
       continue
     fi
     rm -f "$dir.log"
-    if git merge-base --is-ancestor "impl-$n" "$base_ref" 2>/dev/null; then
+    if git merge-base --is-ancestor "impl-$n" "$base_ref" 2>/dev/null \
+      || merged_by_squash "$n"; then
       git branch -q -D "impl-$n" 2>/dev/null || true
       echo "impl-$n: worktree y rama borrados"
     else
-      echo "impl-$n: worktree borrado; la rama queda porque no está en $base_ref (¿merge con squash?)"
+      echo "impl-$n: worktree borrado; la rama queda porque no está en $base_ref ni en un PR mergeado"
     fi
   done
   prune_own_worktrees
