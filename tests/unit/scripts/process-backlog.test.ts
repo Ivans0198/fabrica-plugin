@@ -2608,7 +2608,7 @@ describe("límite de uso de la cuenta", () => {
       await chmod(path.join(binDir, "claude"), 0o755);
 
       const { stdout } = await runBash(
-        'source scripts/process-backlog.sh; run_worker 77; wait "$WORKER_PID" || echo "salida=$?"',
+        'source scripts/process-backlog.sh; run_worker 77; wait "$WORKER_PID" || echo "salida=$?"; finish_worker_output 77',
         workDir,
         {
           ...process.env,
@@ -2625,6 +2625,54 @@ describe("límite de uso de la cuenta", () => {
       );
       expect(saved).toContain("resumen final");
       expect(saved).toContain("reclamada=77");
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  // Fase 7: el costo y los turnos salen del JSON de claude -p; el .log sigue
+  // con el texto final, que es lo que se muestra y donde se busca el aviso
+  // de límite de uso.
+  it(
+    "run_worker pide el resultado en JSON y el .log queda con su texto final",
+    async () => {
+      workDir = await setupWorkDir();
+      const binDir = path.join(workDir, "stub-bin");
+      await mkdir(binDir, { recursive: true });
+      await writeFile(
+        path.join(binDir, "claude"),
+        `#!/usr/bin/env bash
+echo "$@" > "${toBashPath(path.join(workDir, "args.txt"))}"
+echo '{"type":"result","subtype":"success","num_turns":9,"total_cost_usd":1.5,"session_id":"s1","result":"PR #12 abierto"}'
+echo "aviso de stderr" >&2
+`,
+      );
+      await chmod(path.join(binDir, "claude"), 0o755);
+
+      await runBash(
+        'source scripts/process-backlog.sh; run_worker 77; wait "$WORKER_PID"; finish_worker_output 77',
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          PERMISSION_MODE: "auto",
+          WORKER_MODEL: "sonnet",
+        },
+      );
+
+      const args = await readFile(path.join(workDir, "args.txt"), "utf8");
+      expect(args).toMatch(/--output-format json/);
+      const log = await readFile(
+        path.join(workDir, ".claude/worktrees/impl-77.log"),
+        "utf8",
+      );
+      expect(log).toContain("PR #12 abierto");
+      expect(log).toContain("aviso de stderr");
+      expect(log).not.toContain("total_cost_usd");
+      const json = await readFile(
+        path.join(workDir, ".claude/worktrees/impl-77.json"),
+        "utf8",
+      );
+      expect(JSON.parse(json).num_turns).toBe(9);
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );

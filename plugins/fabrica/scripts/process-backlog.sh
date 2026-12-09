@@ -247,6 +247,27 @@ worker_output_file() {  # issue number
   printf '%s.log\n' "$(worktree_dir_for "$1")"
 }
 
+# El resultado de `claude -p --output-format json`: costo, turnos y sesión,
+# para la ficha de la corrida (scripts/run-card.sh).
+worker_result_file() {  # issue number
+  printf '%s.json\n' "$(worktree_dir_for "$1")"
+}
+
+# Pasa al .log el texto final del worker, debajo de lo que dejó en stderr. Si
+# la salida no es el JSON de claude -p (un corte del servicio, un proceso
+# muerto), la pasa tal cual: ahí está el aviso de límite de uso.
+finish_worker_output() {  # issue number
+  local json log
+  json="$REPO_ROOT/$(worker_result_file "$1")"
+  log="$REPO_ROOT/$(worker_output_file "$1")"
+  [ -s "$json" ] || return 0
+  if jq -e 'type == "object" and .type == "result"' "$json" >/dev/null 2>&1; then
+    jq -r '.result // empty' "$json" >> "$log"
+  else
+    cat "$json" >> "$log"
+  fi
+}
+
 # La línea del aviso de límite de uso de la cuenta, o nada. Solo cuenta al
 # principio de una línea: un resumen que lo cita no es el aviso. También el
 # corte del modo auto cuando su clasificador no contesta: es del servicio,
@@ -306,7 +327,7 @@ maybe_automerge() {  # issue number, labels at start (one per line)
 # Launches the worker for issue $1 in the background and sets WORKER_PID.
 # Pulled out of main() so tests can drive it directly against a fake `claude`.
 run_worker() {
-  local n="$1" wt_dir fresh="" out
+  local n="$1" wt_dir fresh="" out result
   wt_dir=$(worktree_dir_for "$n")
   [ -d "$wt_dir" ] || fresh=1
   # Sin un worktree registrado, el worker corre sin el plugin: mejor no lanzarlo.
@@ -317,7 +338,9 @@ run_worker() {
   # En un archivo y no en la terminal: el aviso de límite de uso sale ahí.
   # main() lo muestra cuando el worker termina; claude -p no escribe antes.
   out="$REPO_ROOT/$(worker_output_file "$n")"
+  result="$REPO_ROOT/$(worker_result_file "$n")"
   : > "$out"
+  : > "$result"
   # Runs from inside the worktree instead of passing `--worktree` to claude,
   # so the branch name stays the one `ensure_worker_worktree` decided. `exec`
   # keeps $WORKER_PID pointing at the actual claude process, not the subshell.
@@ -338,7 +361,8 @@ run_worker() {
       --max-turns "$MAX_TURNS" \
       --model "$WORKER_MODEL" \
       --disallowedTools "$WORKER_DISALLOWED_TOOLS" \
-      > "$out" 2>&1
+      --output-format json \
+      > "$result" 2> "$out"
   ) &
   WORKER_PID=$!
 }
@@ -448,9 +472,12 @@ main() {
     else
       WORKER_EXIT_CODE=$?
     fi
+    finish_worker_output "$N" || true
     cat "$(worker_output_file "$N")" 2>/dev/null || true
     handle_worker_exit "$N" "$WORKER_EXIT_CODE"
     TICKET_OUTCOME_RECORDED=1
+    # Fase 7: la ficha de la corrida en .factory/runs/ y su línea en la issue.
+    bash "$SCRIPT_DIR/run-card.sh" "$N" "$WORKER_EXIT_CODE" "$START_TS" "$(date +%s)" || true
     if [ -n "${USAGE_LIMIT_HIT:-}" ]; then
       echo "⏸ Paro el lote por un corte del servicio: $USAGE_LIMIT_HIT. Vuelve a correr fabrica-backlog después. Processed: $((PROCESSED + 1))"
       exit 0

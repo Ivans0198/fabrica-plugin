@@ -428,6 +428,10 @@ necesitas tener listo.
 - **Qué pasa:** lanza un `claude -p` por issue, de a uno, cada uno en su
   carpeta, hasta vaciar la cola o llegar al máximo. Al terminar, resume por
   issue: PR, `needs-human` con su motivo, o devuelta a la cola.
+- **Lo que costó:** cada corrida deja su ficha en `.factory/runs/` y un
+  comentario 📊 en la issue: minutos, costo en USD, turnos, veces que paró
+  el Stop gate, rondas de cada revisor y el PR. Con la suscripción el costo
+  no se cobra aparte: sirve para comparar corridas.
 - **El modelo:** `factory.json` → `models.worker`.
 - **Qué haces tú:** nada hasta que lleguen los PRs. El computador tiene que
   seguir prendido.
