@@ -527,6 +527,21 @@ describe("planeación con Spec Kit", () => {
       expect(body).toContain("docs/distribucion.md");
     });
 
+    // El primer submit de truckconnect-mobile (2026-12-09): eas submit creó la
+    // app de App Store Connect con el bundle de producción, Apple descartó el
+    // build .demo y TestFlight no lo mostró. Y la página del submit en
+    // expo.dev no trae el ascAppId.
+    it("fabrica:publish con TestFlight: la app de App Store Connect se crea a mano con el bundle de la variante, antes del submit", () => {
+      const body = read("skills/publish/SKILL.md").replace(/\s+/g, " ");
+
+      expect(body).toContain("New App");
+      expect(body).toMatch(/bundle id de la variante/);
+      expect(body).toContain("/apps/<número>/");
+      expect(body).toMatch(/antes del primer envío/i);
+      expect(body).not.toMatch(/crea la app en App Store Connect y deja/);
+      expect(body).not.toMatch(/el `ascAppId` que imprime el envío/);
+    });
+
     it("la spec no hace de la publicación una épica, la manda a fabrica:publish", () => {
       expect(read("skills/spec/SKILL.md")).toContain("/fabrica:publish");
     });

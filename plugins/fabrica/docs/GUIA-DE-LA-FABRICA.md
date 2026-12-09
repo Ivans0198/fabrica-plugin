@@ -373,8 +373,10 @@ En iPhone no hay link directo: la app llega por TestFlight. Pide una cuenta
 de Apple Developer (99 USD al año; individual sale en un par de días) y un
 perfil `demo-testflight` que extiende `demo` con `distribution: "store"`. El
 primer build y el primer envío los corres tú en tu terminal, porque piden tu
-Apple ID y el código de dos pasos; EAS guarda el certificado y la clave de
-App Store Connect, y desde ahí Claude arma y sube los siguientes. Un build
+Apple ID y el código de dos pasos. Entre los dos creas la app en App Store
+Connect a mano, con el bundle id de la demo: si la crea el envío, queda con el
+de producción y TestFlight no muestra el build. EAS guarda el certificado y la
+clave de App Store Connect, y desde ahí Claude arma y sube los siguientes. Un build
 dura 90 días en TestFlight.
 
 ### Paso 5: Repetir
