@@ -8,17 +8,25 @@
 # las llamadas a los revisores en el registro de la sesión. Escribe
 # .factory/runs/<N>-<inicio>.json y comenta la corrida en la issue.
 # Nunca falla: medir no puede tumbar el lote.
+#
+# En la nube: RUN_CARD_RESULT=<execution_file de claude-code-action> (un
+# arreglo con todos los mensajes y el resultado al final) y
+# RUN_CARD_WORKTREE=. (el checkout es la rama de la issue).
 set -uo pipefail
 
 n="$1" exit_code="$2" start="$3" end="$4"
-wt=".claude/worktrees/impl-$n"
-result="$wt.json"
+wt="${RUN_CARD_WORKTREE:-.claude/worktrees/impl-$n}"
+result="${RUN_CARD_RESULT:-.claude/worktrees/impl-$n.json}"
 
-# El resultado del worker, si es el JSON de claude -p. Un corte por límite de
-# uso o un proceso muerto deja texto o nada.
-json='{}'
+# El resultado del worker: el JSON de claude -p, o el último "result" del
+# execution_file de la nube. Un corte por límite de uso o un proceso muerto
+# deja texto o nada.
+json='{}' transcript=""
 if jq -e 'type == "object" and .type == "result"' "$result" >/dev/null 2>&1; then
   json=$(cat "$result")
+elif jq -e 'type == "array"' "$result" >/dev/null 2>&1; then
+  json=$(jq -c '[.[] | select(.type? == "result")] | last // {}' "$result")
+  transcript=$(jq -c '.[]' "$result")
 fi
 session=$(jq -r '.session_id // empty' <<<"$json")
 
@@ -26,15 +34,17 @@ gate=$(tr -dc '0-9' < "$wt/.factory/state/stop-gate-count" 2>/dev/null)
 gate=${gate:-0}
 
 # Rondas de cada revisor: cada vez que el worker lo llamó en esta sesión.
+# Local: el registro de la sesión. Nube: los mensajes del execution_file.
 code_reviews=0 ui_reviews=0
-if [ -n "$session" ]; then
+if [ -z "$transcript" ] && [ -n "$session" ]; then
   sess_file=$(ls -t "$HOME"/.claude/projects/*worktrees-impl-"$n"/"$session".jsonl 2>/dev/null | head -1)
-  if [ -n "$sess_file" ]; then
-    read -r code_reviews ui_reviews < <(jq -Rr 'fromjson? | select(.type == "assistant")
-        | .message.content[]? | select(.type == "tool_use")
-        | .input.subagent_type? // empty' "$sess_file" 2>/dev/null \
-      | awk '/code-reviewer$/ { c++ } /ui-reviewer$/ { u++ } END { print c + 0, u + 0 }')
-  fi
+  [ -z "$sess_file" ] || transcript=$(cat "$sess_file")
+fi
+if [ -n "$transcript" ]; then
+  read -r code_reviews ui_reviews < <(jq -Rr 'fromjson? | select(.type? == "assistant")
+      | .message.content[]? | select(.type == "tool_use")
+      | .input.subagent_type? // empty' <<<"$transcript" 2>/dev/null \
+    | awk '/code-reviewer$/ { c++ } /ui-reviewer$/ { u++ } END { print c + 0, u + 0 }')
 fi
 
 pr=$(gh pr list --head "impl-$n" --state all --json number --jq '.[0].number // empty' 2>/dev/null | tr -dc '0-9')
