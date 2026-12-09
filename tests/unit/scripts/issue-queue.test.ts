@@ -1265,6 +1265,56 @@ describe("comandos de la cola", () => {
       TIMEOUT,
     );
 
+    // Un PR mergeado con squash deja en main un commit nuevo: la rama no es
+    // ancestro de la base y cleanup la dejaba (truckconnect-api, seis ramas
+    // impl-N que la persona borró a mano, 2026-12-09).
+    describe("con el PR mergeado con squash", () => {
+      async function squashed(prTip: "igual" | "distinto") {
+        const { repo, env } = await project();
+        await run(["claim", "5"], repo, env);
+        const wt = worktree(repo, 5);
+        await writeFile(path.join(wt, "nuevo.ts"), "export {};\n");
+        await git(
+          wt,
+          "git add nuevo.ts && git -c user.email=t@t.com -c user.name=t commit -q -m trabajo",
+        );
+        const tip = (await git(repo, "git rev-parse impl-5")).stdout.trim();
+        const headRefOid = prTip === "igual" ? tip : "0".repeat(40);
+        const result = await run(["cleanup"], repo, {
+          ...env,
+          FAKE_STATE_5: "CLOSED",
+          // Lo que gh imprime con --head impl-5 --state merged y el --jq.
+          FAKE_HEAD_PR: headRefOid,
+        });
+        const branches = await git(repo, "git branch --list impl-5");
+        return { ...result, branch: branches.stdout.trim() };
+      }
+
+      it(
+        "borra la rama si su punta es la del PR mergeado",
+        async () => {
+          const { code, stdout, branch } = await squashed("igual");
+
+          expect(code).toBe(0);
+          expect(stdout).toMatch(/impl-5: worktree y rama borrados/);
+          expect(branch).toBe("");
+        },
+        TIMEOUT,
+      );
+
+      it(
+        "deja la rama si tiene commits que el PR mergeado no tenía",
+        async () => {
+          const { code, stdout, branch } = await squashed("distinto");
+
+          expect(code).toBe(0);
+          expect(stdout).toMatch(/la rama queda/);
+          expect(branch).not.toBe("");
+        },
+        TIMEOUT,
+      );
+    });
+
     it(
       "deja el worktree de una issue abierta",
       async () => {
