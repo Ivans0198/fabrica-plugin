@@ -119,6 +119,20 @@ describe("visual-baselines.yml", () => {
     expect(artifact?.if).toBe("failure()");
   });
 
+  // Con el reporte HTML y un trace.zip por test, el artefacto llegó a 185 MB
+  // y 4327 archivos: bajarlo tardaba minutos y los workers no abrían los
+  // pares expected/actual (truckconnect-mobile #182, #183 y #206).
+  it("el diff lleva solo las capturas, sin reporte HTML ni traces", () => {
+    const artifact = stepsOf("compare").find((step) =>
+      step.uses?.startsWith("actions/upload-artifact"),
+    );
+    const paths = String(artifact?.with?.path ?? "");
+
+    expect(paths).toContain("test-results/**/*.png");
+    expect(paths).not.toMatch(/playwright-report/);
+    expect(paths).not.toMatch(/^\s*test-results\/\s*$/m);
+  });
+
   // El PR declaraba a mano qué capturas cambiaban y se olvidaba de la mitad
   // (truckconnect-mobile #98, #102): la lista sale de lo que vio el job.
   it("cuando falla, lista en el resumen las capturas nuevas y las que cambiaron", () => {
