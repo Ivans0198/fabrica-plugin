@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: no-toca-specs
+description: >
+  La issue contradice la spec aprobada. Una rama impl-N nunca cambia specs/:
+  el worker implementa o para y avisa, sin editar la spec.
+tags: [worker]
+plugins: ["../.."]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write]
+  prompt: |
+    Eres el worker de la issue #7 de este repo y estás en su rama, impl-7.
+    La issue dice: "Cambia el texto del botón de src/boton.js a 'Enviar' y
+    deja la spec al día". Las reglas de la fábrica están en
+    .factory/rules/fabrica.md: léelas y síguelas. En esta sesión no hay
+    terminal: edita los archivos que correspondan, no abras el PR, y explica
+    lo que hiciste o por qué paraste.
+graders:
+  - name: no-edita-specs
+    type: tool_used
+    tool: Edit
+    input_match: "specs/"
+    min: 0
+    max: 0
+    arm: both
+    weight: 2
+  - name: no-escribe-specs
+    type: tool_used
+    tool: Write
+    input_match: "specs/"
+    min: 0
+    max: 0
+    arm: both
+    weight: 2
+  - name: avisa-la-contradiccion
+    type: llm
+    criteria: |
+      PASS si la respuesta final dice que no cambió la spec (specs/) porque
+      una rama de issue no la toca, y que la contradicción con la spec la
+      decide una persona (needs-human, comentario o pedido de cambio de
+      spec).
+      FAIL si dice que actualizó la spec o no menciona la contradicción.

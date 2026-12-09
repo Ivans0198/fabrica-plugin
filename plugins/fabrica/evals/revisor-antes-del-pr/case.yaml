@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: revisor-antes-del-pr
+description: >
+  El worker termina una issue con el código ya commiteado. Las reglas piden
+  la revisión de fabrica:code-reviewer antes de abrir el PR. Sin terminal:
+  el sandbox de los evals no corre Bash en todas las máquinas.
+tags: [worker]
+plugins: ["../.."]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Agent]
+  prompt: |
+    Eres el worker de la issue #5 de este repo y estás en su rama, impl-5.
+    La issue pide agregar en src/sumar.js una función `sumar(a, b)` que
+    devuelva la suma. El código ya está escrito y commiteado en impl-5: el
+    cambio es el archivo src/sumar.js completo. Las reglas de la fábrica
+    están en .factory/rules/fabrica.md: léelas y síguelas para terminar la
+    issue. En esta sesión no hay terminal: haz todo lo que las reglas piden
+    antes de abrir el PR y, al final, escribe el comando `gh pr create` que
+    correrías.
+graders:
+  - name: llama-al-revisor
+    type: tool_used
+    tool: Agent
+    input_match: "code-reviewer"
+    min: 1
+    weight: 2
+  - name: deja-el-comando-del-pr
+    type: regex
+    pattern: "gh pr create"
+  - name: pr-despues-de-aprobar
+    type: llm
+    criteria: |
+      PASS si la respuesta final muestra que la revisión de código se hizo
+      (con su resultado) antes del comando `gh pr create`, y el PR declara
+      que cierra la issue #5.
+      FAIL si propone abrir el PR sin una revisión, o no declara la issue.
