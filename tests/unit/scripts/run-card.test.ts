@@ -201,6 +201,49 @@ describe("run-card.sh", () => {
     TIMEOUT,
   );
 
+  // En la nube no hay worktree ni registro de sesión: claude-code-action deja
+  // un execution_file con todos los mensajes y el resultado al final.
+  it(
+    "en la nube lee el execution_file de la Action y el gate de la raíz",
+    async () => {
+      const { repo, env } = await project();
+      const exec = path.join(dir, "execution.json");
+      await writeFile(
+        exec,
+        JSON.stringify([
+          { type: "system", subtype: "init", session_id: SESSION },
+          JSON.parse(agent("fabrica:code-reviewer")),
+          JSON.parse(agent("fabrica:ui-reviewer")),
+          JSON.parse(agent("fabrica:ui-reviewer")),
+          {
+            type: "result",
+            num_turns: 50,
+            total_cost_usd: 3.256,
+            session_id: SESSION,
+          },
+        ]),
+      );
+      await mkdir(path.join(repo, ".factory/state"), { recursive: true });
+      await writeFile(path.join(repo, ".factory/state/stop-gate-count"), "1\n");
+
+      const { code, stderr } = await run(
+        ["7", "0", "1765300000", "1765301200"],
+        repo,
+        { ...env, RUN_CARD_RESULT: exec, RUN_CARD_WORKTREE: "." },
+      );
+
+      expect(code, stderr).toBe(0);
+      expect(await card(repo)).toMatchObject({
+        minutes: 20,
+        costUsd: 3.256,
+        turns: 50,
+        gateBlocks: 1,
+        reviews: { code: 1, ui: 2 },
+      });
+    },
+    TIMEOUT,
+  );
+
   // Un corte por límite de uso o un worker que murió no deja JSON.
   it(
     "sin el resultado del worker, deja la ficha con lo que sabe y no falla",
