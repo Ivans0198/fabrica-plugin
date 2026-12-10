@@ -686,6 +686,23 @@ describe("planeación con Spec Kit", () => {
       expect(body()).toMatch(/at most 10 suspects/i);
     });
 
+    // truckconnect-admin (2026-12-10), prueba a ciegas: la pantalla de
+    // incidentes mostraba el "New Order" de la barra superior compartida, y la
+    // auditoría de incidents encontró 5 bugs de datos pero no ese. Revisaba
+    // lógica, no lo que la pantalla le muestra a la persona.
+    it("en un dominio con pantallas revisa cada acción visible contra el propósito de la pantalla", () => {
+      const suspects = body().split("## 2. Suspects")[1]!.split("## 3.")[0]!;
+      expect(suspects).toMatch(/every action the person can see/i);
+      expect(suspects).toMatch(/shared layout/i);
+      expect(suspects).toMatch(/does not belong/i);
+    });
+
+    it("el mapa incluye la UI compartida como dominio y habla en docLang sin palabras de la persona", () => {
+      const map = body().split("## 1. The map")[1]!.split("## 2.")[0]!;
+      expect(map).toMatch(/shared UI shell/i);
+      expect(body()).toMatch(/no words of their own.*docLang/i);
+    });
+
     it("prueba cada sospecha con un test en un worktree que después borra", () => {
       expect(body()).toContain("git worktree add .claude/worktrees/audit-");
       expect(body()).toContain("git worktree remove");

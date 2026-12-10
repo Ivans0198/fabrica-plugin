@@ -20,8 +20,9 @@ This needs a person in the session: if you got here from a headless worker
 or an `@claude` mention, answer that an audit runs in an interactive session
 and stop.
 
-**Language:** the person's language, or `factory.json` → `docLang` for the
-tickets.
+**Language:** the person's language. When the person wrote no words of their
+own (a bare `/fabrica:audit`), use `factory.json` → `docLang`, which is also
+the language of the tickets.
 
 **Scope:** one domain per run, at most 10 suspects. A domain is a module, a
 route group or a service with its tests (`orders`, `invoicing`, `auth`).
@@ -36,8 +37,11 @@ are named in the audit epic. Nothing new to maintain in the repo.
 Without an argument, list the domains of the code (folders under `src/`,
 route groups, services) with one line each: what it does, size, tests it
 has, and a risk guess (money, permissions, dates and time zones, concurrency,
-state machines rank higher). Propose an order and wait for the person to
-pick one. With a domain as argument, skip to step 2.
+state machines rank higher). If the project has a UI with a shared layout
+(top bar, sidebar, navigation, a default action button), list it as its own
+domain, the **shared UI shell**: what it puts on every screen belongs to no
+feature folder and would otherwise go unaudited. Propose an order and wait
+for the person to pick one. With a domain as argument, skip to step 2.
 
 ## 2. Suspects (read-only)
 
@@ -50,6 +54,17 @@ suspect with:
 - the expected behavior and where it comes from (a test, a doc, a DTO, the
   domain itself). If only the person can say what is right, it is a
   decision, not a bug.
+
+**If the domain has screens**, also read each one as the person sees it:
+list every action the person can see on it (buttons, links, menu items,
+tabs), including the ones that come from the shared layout rendered on that
+screen (a top bar's default button, a sidebar entry). An action that does not
+belong to what the screen is for (a "New Order" button on the incidents
+screen), one that leads nowhere, or a label that says something the screen
+does not do is a suspect. Its expected behavior comes from the screen's
+mockup, its spec or what the screen is for; if none of those settles it, it
+is a decision. Prove it with a component or e2e test that renders the screen
+and checks the action is absent (or present).
 
 Look especially at: values that `null` or an empty string slips past,
 partial updates (PATCH) that skip validation, dates without a time zone,
