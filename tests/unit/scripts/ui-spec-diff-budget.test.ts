@@ -50,3 +50,21 @@ describe("capturas con imágenes diferidas", () => {
     expect(beforeCapture).toMatch(/\.decode\(\)/);
   });
 });
+
+/**
+ * `next dev` dibuja su indicador de desarrollo en una esquina y cuenta los
+ * errores de la sesión: "1 Issue" en una corrida, nada en la siguiente. En
+ * truckconnect-admin (PR #1, 2026-12-10) las bases locales lo traían y el
+ * job visual falló por 3732 píxeles.
+ */
+describe("capturas sin el indicador de desarrollo de Next", () => {
+  it("las opciones comunes de captura ocultan nextjs-portal", () => {
+    const source = readFileSync(UI_SPEC_PATH, "utf8");
+    const options = source.slice(
+      source.indexOf("const SCREENSHOT_OPTIONS"),
+      source.indexOf("} as const;", source.indexOf("const SCREENSHOT_OPTIONS")),
+    );
+
+    expect(options).toMatch(/style:.*nextjs-portal.*display:\s*none/s);
+  });
+});

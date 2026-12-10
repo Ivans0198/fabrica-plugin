@@ -52,6 +52,10 @@ const SCREENSHOT_OPTIONS = {
   animations: "disabled",
   caret: "hide",
   scale: "css",
+  // `next dev` dibuja su indicador en una esquina y cuenta los errores de la
+  // sesión: "1 Issue" en una corrida, nada en la siguiente. Es del servidor
+  // de desarrollo, no de la app; solo se oculta durante la captura.
+  style: "nextjs-portal { display: none !important; }",
 } as const;
 
 /**
