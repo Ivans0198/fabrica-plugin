@@ -30,7 +30,7 @@ elif jq -e 'type == "array"' "$result" >/dev/null 2>&1; then
 fi
 session=$(jq -r '.session_id // empty' <<<"$json")
 
-gate=$(tr -dc '0-9' < "$wt/.factory/state/stop-gate-count" 2>/dev/null)
+gate=$(tr -dc "0-9" 2>/dev/null < "$wt/.factory/state/stop-gate-count")
 gate=${gate:-0}
 
 # Rondas de cada revisor: cada vez que el worker lo llamó en esta sesión.
