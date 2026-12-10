@@ -241,6 +241,43 @@ describe("stop gate", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // fabrica:audit escribe sus pruebas en drafts/ de un worktree
+  // .claude/worktrees/audit-<dominio> y nunca commitea código. El gate veía
+  // drafts/ como trabajo sin verificar y corría la suite en cada parada: una
+  // falla que ya estaba en main lo bloqueó cuatro veces seguidas
+  // (truckconnect-admin, auditoría de incidents, 2026-12-10).
+  it(
+    "no verifica un worktree de auditoría",
+    async () => {
+      workDir = await mkdtemp(path.join(tmpdir(), "seadragons-stop-gate-"));
+      const root = path.join(workDir, "root");
+      const worktree = path.join(root, ".claude/worktrees/audit-incidents");
+      await mkdir(path.join(worktree, "drafts"), { recursive: true });
+      spawnSync("git", ["init", "-q", root]);
+      spawnSync("git", ["init", "-q", worktree]);
+      await writeFile(
+        path.join(worktree, "factory.json"),
+        factoryJson({ lint: ["npx", "eslint", "."] }),
+      );
+      await writeFile(
+        path.join(worktree, "drafts/bug.spec.ts.txt"),
+        "test('x', () => {});\n",
+      );
+      const binDir = await installFakeEslintRunner(workDir, true);
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: root,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      };
+      delete env.FACTORY_GATE;
+
+      const { code, stderr } = await runStopGate(root, env, { cwd: worktree });
+
+      expect(code, stderr).toBe(0);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   // En Windows CLAUDE_PROJECT_DIR llega con barras invertidas (C:\...) y git
   // contesta C:/...: no coincidían, el gate entraba a la raíz sin factory.json
   // y pasaba sin verificar el worktree. Lo mismo con una barra al final.

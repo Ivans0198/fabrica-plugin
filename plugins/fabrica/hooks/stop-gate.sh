@@ -52,6 +52,15 @@ fi
 if [ -n "$ROOT" ]; then
   cd "$ROOT" || { echo "❌ Stop gate: no pude entrar a $ROOT" >&2; exit 2; }
 fi
+
+# Un worktree de fabrica:audit (.claude/worktrees/audit-<dominio>) solo guarda
+# pruebas en drafts/ y nunca commitea código: no hay nada que verificar. Con
+# drafts/ el árbol parecía sucio y la suite corría en cada parada, bloqueada
+# por fallas que ya estaban en la rama principal (truckconnect-admin,
+# 2026-12-10).
+case "$(pwd -P)" in
+  */.claude/worktrees/audit-*) exit 0 ;;
+esac
 factory_use_base_config
 
 # Anti-infinite-loop guard: after MAX_GATE_RUNS blocked attempts, let Claude
