@@ -244,6 +244,32 @@ describe("run-card.sh", () => {
     TIMEOUT,
   );
 
+  // truckconnect-admin #12 (2026-12-10): el gate nunca bloqueó, no hubo
+  // contador, y la ficha imprimía "No such file or directory".
+  it(
+    "sin contador del gate cuenta 0 sin imprimir errores",
+    async () => {
+      const { repo, env } = await project();
+      await rm(
+        path.join(
+          repo,
+          ".claude/worktrees/impl-7/.factory/state/stop-gate-count",
+        ),
+      );
+
+      const { code, stderr } = await run(
+        ["7", "0", "1765300000", "1765304680"],
+        repo,
+        env,
+      );
+
+      expect(code).toBe(0);
+      expect(stderr).toBe("");
+      expect(await card(repo)).toMatchObject({ gateBlocks: 0 });
+    },
+    TIMEOUT,
+  );
+
   // Un corte por límite de uso o un worker que murió no deja JSON.
   it(
     "sin el resultado del worker, deja la ficha con lo que sabe y no falla",
