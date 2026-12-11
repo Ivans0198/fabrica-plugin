@@ -337,6 +337,17 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/[Aa]cceptance [Ss]cenario/);
   });
 
+  // truckconnect-admin #4 (2026-12-12): el code-reviewer marcó Major que
+  // faltaban los PNG de línea base y costó una ronda. Las bases nuevas no se
+  // commitean desde la rama: las acepta una persona desde el job visual.
+  it("el revisor no pide commitear las capturas base nuevas", () => {
+    const body = read("agents/code-reviewer.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/baseline PNG/);
+    expect(body).toMatch(/visual-baselines\.yml/);
+    expect(body).toMatch(/not a finding/);
+  });
+
   it("fabrica:backlog trabaja en la sesión dentro del worktree, o lanza los workers si se pide", () => {
     const body = read("skills/backlog/SKILL.md").replace(/\s+/g, " ");
 
@@ -701,6 +712,18 @@ describe("planeación con Spec Kit", () => {
       const map = body().split("## 1. The map")[1]!.split("## 2.")[0]!;
       expect(map).toMatch(/shared UI shell/i);
       expect(body()).toMatch(/no words of their own.*docLang/i);
+    });
+
+    // truckconnect-admin #4 (2026-12-11): la auditoría confirmó "un cambio
+    // rechazado no relee el ticket" con un test que fallaba por otra razón: la
+    // API aceptaba ese cambio (SOLVED → IN_REVIEW es la reapertura). El worker
+    // no pudo cumplir el ticket con ningún arreglo.
+    it("un test confirma solo si antes comprueba la condición de la que parte la sospecha", () => {
+      const confirmed = body()
+        .split("**Confirmed**")[1]!
+        .split("**Decision**")[0]!;
+      expect(confirmed).toMatch(/precondition/i);
+      expect(confirmed).toMatch(/assert it in the test/i);
     });
 
     it("prueba cada sospecha con un test en un worktree que después borra", () => {
