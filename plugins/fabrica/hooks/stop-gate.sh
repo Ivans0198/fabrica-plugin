@@ -241,6 +241,33 @@ if only_planning_changes; then
   exit 0
 fi
 
+# Factory guard: a refresh branch only changes what the factory manages (the
+# files in .factory/manifest.json, and .factory/ itself). There is no app code
+# to verify: the CI checks the workflows. The app's suite blocked a refresh
+# five times over an unrelated flaky test (truckconnect-admin PR #21,
+# 2026-12-11). factory.json is not in the manifest, so changing it still runs
+# the full gate.
+only_factory_managed_changes() {
+  local changed file managed
+  # Never on an issue branch: a worker has no business in those files.
+  [[ "$(git branch --show-current 2>/dev/null)" =~ ^impl-[0-9]+$ ]] && return 1
+  changed=$(changed_since_base)
+  [ -n "$changed" ] || return 1
+  managed=$(jq -r '.files // {} | keys[]' .factory/manifest.json 2>/dev/null) || return 1
+  while IFS= read -r file; do
+    case "$file" in
+      .factory/*) continue ;;
+    esac
+    is_generated_noise_file "$file" && continue
+    grep -qxF -- "$file" <<<"$managed" || return 1
+  done <<<"$changed"
+}
+
+if only_factory_managed_changes; then
+  rm -f "$COUNTER_FILE"
+  exit 0
+fi
+
 # Corre commands.<name> de factory.json y bloquea si falla. Un comando en null
 # no se corre. Si factory.json está mal, eso también bloquea: un gate que no
 # puede leer qué verificar no puede dejar pasar nada.
