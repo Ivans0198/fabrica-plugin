@@ -91,8 +91,12 @@ with the project's runner (the one behind `commands.test`). Never commit
 these tests and never push the worktree. Then classify:
 
 - 🔴 **Confirmed**: the test fails, and the failure message shows the bug
-  (not a typo in the test, a missing mock or a setup error). Keep the test
-  text: it goes in the ticket.
+  (not a typo in the test, a missing mock or a setup error). A suspect rests
+  on a precondition ("the API rejects this change", "this state is
+  reachable"): assert it in the test before the bug's own assertion, so the
+  test cannot fail for another reason. In truckconnect-admin a test "proved"
+  that a rejected change was not re-read, but the API accepted that change;
+  no fix could ever pass it. Keep the test text: it goes in the ticket.
 - 🟡 **Decision**: the code does something debatable and the right behavior
   is the person's call (does `null` clear a field? does a date without a
   time include the whole day?). Write the question and two or three options,

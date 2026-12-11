@@ -703,6 +703,18 @@ describe("planeación con Spec Kit", () => {
       expect(body()).toMatch(/no words of their own.*docLang/i);
     });
 
+    // truckconnect-admin #4 (2026-12-11): la auditoría confirmó "un cambio
+    // rechazado no relee el ticket" con un test que fallaba por otra razón: la
+    // API aceptaba ese cambio (SOLVED → IN_REVIEW es la reapertura). El worker
+    // no pudo cumplir el ticket con ningún arreglo.
+    it("un test confirma solo si antes comprueba la condición de la que parte la sospecha", () => {
+      const confirmed = body()
+        .split("**Confirmed**")[1]!
+        .split("**Decision**")[0]!;
+      expect(confirmed).toMatch(/precondition/i);
+      expect(confirmed).toMatch(/assert it in the test/i);
+    });
+
     it("prueba cada sospecha con un test en un worktree que después borra", () => {
       expect(body()).toContain("git worktree add .claude/worktrees/audit-");
       expect(body()).toContain("git worktree remove");
