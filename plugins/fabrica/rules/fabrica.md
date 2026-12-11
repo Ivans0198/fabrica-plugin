@@ -405,7 +405,15 @@ is no board) alongside the label and the comment.
 - **Rebase conflict you cannot resolve with certainty:** never force it;
   `needs-human` + comment listing the conflicting files.
 - **Flaky test:** run it 3 times. If it fails non-deterministically, do NOT
-  delete it or mark it skip: `needs-human` + comment with the three outputs.
+  delete it or mark it skip. Then run it 3 times on a clean checkout of the
+  base (`git worktree add <tmp> origin/<base> --detach`, then remove it).
+  - Fails there too, and your ticket does not touch it or the code it tests:
+    it is not yours. File it with `fabrica-file-incident` (once: look for an
+    open issue with its name first), say in the PR which test, that it also
+    fails on the base and the incident number, and carry on: do not label your
+    ticket `needs-human` for it. The CI decides, as for any PR.
+  - Passes there, or your ticket touches it: it is yours. `needs-human` +
+    comment with the three outputs.
 - **The Stop gate gave up** (it blocked the maximum number of times and let you
   stop; it leaves `.factory/gate-gave-up`): you are FORBIDDEN from opening a PR
   or marking one ready. Label the issue `needs-human` and comment which checks
