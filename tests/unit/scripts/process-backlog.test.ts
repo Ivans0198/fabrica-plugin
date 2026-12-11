@@ -2060,6 +2060,34 @@ describe("rules/fabrica.md", () => {
   });
 });
 
+// truckconnect-admin (2026-12-11): new-order-wizard.test.tsx fallaba de vez en
+// cuando en local con la máquina cargada (también en main limpio) y pasaba en
+// la CI. Tres de cuatro workers dejaron su ticket en needs-human por eso, con
+// el PR listo y la CI verde.
+describe("un test intermitente que no es del ticket", () => {
+  const flaky = () => {
+    const rules = readFileSync(pluginFile("rules/fabrica.md"), "utf8");
+    const start = rules.indexOf("- **Flaky test:**");
+    return rules
+      .slice(start, rules.indexOf("\n- **", start + 5))
+      .replace(/\s+/g, " ");
+  };
+
+  it("se comprueba en la rama base antes de decidir", () => {
+    expect(flaky()).toMatch(/clean checkout of the base/);
+  });
+
+  it("si también falla en la base, no deja el ticket en needs-human", () => {
+    expect(flaky()).toMatch(/not yours/);
+    expect(flaky()).toMatch(/fabrica-file-incident/);
+    expect(flaky()).toMatch(/do not label your ticket `needs-human`/);
+  });
+
+  it("si es del ticket, sigue en needs-human con las tres salidas", () => {
+    expect(flaky()).toMatch(/`needs-human` \+ comment with the three outputs/);
+  });
+});
+
 describe("plugin listo antes de lanzar workers", () => {
   // Un worker `claude -p` sin el plugin instalado corre sin Stop gate ni
   // revisores, y no avisa (fase 0 del plan). Por eso se mira antes.
