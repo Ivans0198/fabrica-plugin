@@ -1079,6 +1079,59 @@ describe("guard de árbol limpio", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // truckconnect-admin PR #21 (2026-12-11): el refresh a 0.6.7 solo cambiaba
+  // .factory/ y los workflows del manifiesto, pero el gate corrió la suite de
+  // la app y la bloqueó cinco veces por un test intermitente que no tenía que
+  // ver.
+  describe("rama que solo cambia lo que administra la fábrica", () => {
+    async function refreshBranch(extra: string) {
+      ({ workDir, originDir } = await createFixtureRepo());
+      const { code, stderr } = await runBashScript(
+        workDir,
+        `set -e
+         mkdir -p .factory .github/workflows
+         printf '{"version":"0.0.1","files":{".github/workflows/checks.yml":"x"}}\n' > .factory/manifest.json
+         echo 0.0.1 > .factory/version
+         echo 'on: push' > .github/workflows/checks.yml
+         git add -A && git commit -q -m base && git push -q origin HEAD:main
+         git checkout -q -b chore/fabrica-refresh
+         echo 0.0.2 > .factory/version
+         echo 'on: pull_request' > .github/workflows/checks.yml
+         ${extra}
+         git add -A && git commit -q -m refresh`,
+      );
+      expect(code, stderr).toBe(0);
+      const { binDir, markerFile } = await installChecksRanMarkerBin();
+      stubBinDir = binDir;
+      const result = await runStopGate(workDir, {
+        ...process.env,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      });
+      return { ...result, ran: await checksRan(markerFile) };
+    }
+
+    it(
+      "no corre los checks si todo está en el manifiesto o en .factory/",
+      async () => {
+        const { code, ran } = await refreshBranch("");
+
+        expect(code).toBe(0);
+        expect(ran).toBe(false);
+      },
+      REAL_PROCESS_TEST_TIMEOUT_MS,
+    );
+
+    it(
+      "corre los checks si además cambia un archivo de la app",
+      async () => {
+        const { ran } = await refreshBranch("echo 'x' > app.ts");
+
+        expect(ran).toBe(true);
+      },
+      REAL_PROCESS_TEST_TIMEOUT_MS,
+    );
+  });
+
   it(
     "la línea .specify/ que agrega fabrica-setup al .gitignore no hace correr los checks",
     async () => {
