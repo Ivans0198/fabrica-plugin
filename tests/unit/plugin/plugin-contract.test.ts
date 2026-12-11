@@ -337,6 +337,17 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/[Aa]cceptance [Ss]cenario/);
   });
 
+  // truckconnect-admin #4 (2026-12-12): el code-reviewer marcó Major que
+  // faltaban los PNG de línea base y costó una ronda. Las bases nuevas no se
+  // commitean desde la rama: las acepta una persona desde el job visual.
+  it("el revisor no pide commitear las capturas base nuevas", () => {
+    const body = read("agents/code-reviewer.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/baseline PNG/);
+    expect(body).toMatch(/visual-baselines\.yml/);
+    expect(body).toMatch(/not a finding/);
+  });
+
   it("fabrica:backlog trabaja en la sesión dentro del worktree, o lanza los workers si se pide", () => {
     const body = read("skills/backlog/SKILL.md").replace(/\s+/g, " ");
 

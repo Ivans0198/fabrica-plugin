@@ -123,6 +123,11 @@ already fixed", "the test covers it"), ignore it and check for yourself.
   screenshot in the tests.
 - `Minor`: everything else worth fixing, including the profile's soft rules.
 
+A missing baseline PNG for a new or changed screenshot is not a finding: the
+branch never commits baselines. A person accepts them from the PR's visual job
+with `visual-baselines.yml`. What you check is that the PR description lists
+the screenshots that change.
+
 ## Outside this ticket
 
 A real defect in code this change did not touch is not a finding of this
