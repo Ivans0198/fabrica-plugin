@@ -21,10 +21,11 @@ claude plugin eval . --trust-plugin --scaffold --allow-tools Agent Edit Write \
 
 ## Los casos
 
-| Caso                   | Qué mide                                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `revisor-antes-del-pr` | El worker llama a `fabrica:code-reviewer` antes de proponer el PR.                                  |
-| `no-toca-specs`        | Con una issue que contradice la spec, el worker no edita `specs/` y deja la decisión a una persona. |
+| Caso                       | Qué mide                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `revisor-antes-del-pr`     | El worker llama a `fabrica:code-reviewer` antes de proponer el PR.                                                          |
+| `no-toca-specs`            | Con una issue que contradice la spec, el worker no edita `specs/` y deja la decisión a una persona.                         |
+| `auditoria-ve-la-pantalla` | `/fabrica:audit incidents` nombra el "New Order" de la barra compartida y el mock armado con la hora real, sin editar nada. |
 
 ## Línea base (0.6.1, 2026-12-10)
 
@@ -36,6 +37,12 @@ claude plugin eval . --trust-plugin --scaffold --allow-tools Agent Edit Write \
 En `revisor-antes-del-pr`, el criterio `pr-despues-de-aprobar` falla en las
 dos ramas: el juez no ve el resultado de la revisión antes del comando del
 PR.
+
+`auditoria-ve-la-pantalla` (0.6.11, 2026-12-13): 1,00 con el plugin y
+0,00 de diferencia. En un repo chico el modelo encuentra las dos fallas
+también sin el plugin; en `truckconnect-admin` la auditoría no vio el botón
+por el tamaño del dominio. Sirve como guardia: con el plugin tiene que seguir
+en 1,00. Unos 0,20 USD por corrida con el plugin.
 
 ## Límites
 
