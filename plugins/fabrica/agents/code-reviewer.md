@@ -128,6 +128,13 @@ person approves new baselines from the PR's visual job (`visual-baselines.yml`),
 never the branch. What you check is that the PR description lists the
 screenshots that change.
 
+Test data built from the current time (`new Date()` or `Date.now()` in a
+fixture, a mock or a seed) with no fixed clock in the test depends on the real
+clock too: the test passes at some hours and fails at others, for example
+when "6 hours ago" crosses midnight in the app's time zone or "this month"
+changes. It is `Major` when the change adds it or a test of the change reads
+it.
+
 ## Outside this ticket
 
 A real defect in code this change did not touch is not a finding of this

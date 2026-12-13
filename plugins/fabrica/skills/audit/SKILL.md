@@ -66,6 +66,13 @@ mockup, its spec or what the screen is for; if none of those settles it, it
 is a decision. Prove it with a component or e2e test that renders the screen
 and checks the action is absent (or present).
 
+**If the domain's tests or mocks build data from the current time**
+(`new Date()`, `Date.now()`, "hours ago"), run those tests with a fixed clock
+at an edge: just after midnight in the app's time zone, the last day of a
+month, a daylight-saving change. A test that fails there is a suspect: the
+code or the data breaks at that hour, and the CI only finds it the day it
+runs then.
+
 Look especially at: values that `null` or an empty string slips past,
 partial updates (PATCH) that skip validation, dates without a time zone,
 money in floats, a rule checked on one path but not on the other (create

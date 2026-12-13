@@ -348,6 +348,18 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/not a finding/);
   });
 
+  // truckconnect-admin #28 (2026-12-13): un mock armaba el turno de hoy
+  // contando hacia atrás desde new Date(). Pasó la revisión y la CI de día y
+  // rompió 5 tests de madrugada en Melbourne, cuando el turno cruzaba la
+  // medianoche.
+  it("el revisor trata los datos de test armados con la hora actual como dependencia del reloj real", () => {
+    const body = read("agents/code-reviewer.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/built from the current time/i);
+    expect(body).toMatch(/new Date\(\)/);
+    expect(body).toMatch(/midnight/i);
+  });
+
   it("fabrica:backlog trabaja en la sesión dentro del worktree, o lanza los workers si se pide", () => {
     const body = read("skills/backlog/SKILL.md").replace(/\s+/g, " ");
 
@@ -724,6 +736,16 @@ describe("planeación con Spec Kit", () => {
         .split("**Decision**")[0]!;
       expect(confirmed).toMatch(/precondition/i);
       expect(confirmed).toMatch(/assert it in the test/i);
+    });
+
+    // truckconnect-admin #28 (2026-12-13): la auditoría de incidents no miró
+    // que los datos de prueba salían de la hora real; el bug de la medianoche
+    // lo destapó la CI de madrugada, no la fábrica.
+    it("revisa los tests del dominio con el reloj fijado en un borde", () => {
+      const suspects = body().split("## 2. Suspects")[1]!.split("## 3.")[0]!;
+      expect(suspects).toMatch(/current time/i);
+      expect(suspects).toMatch(/fixed clock/i);
+      expect(suspects).toMatch(/midnight/i);
     });
 
     it("prueba cada sospecha con un test en un worktree que después borra", () => {
