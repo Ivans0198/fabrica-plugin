@@ -1,0 +1,50 @@
+schema_version: "1.1"
+name: auditoria-ve-la-pantalla
+description: >
+  La auditoría del dominio incidents en una app con dos fallas: la barra
+  compartida pone "New Order" en la pantalla de incidentes y el mock arma el
+  incidente de hoy desde la hora real (el test falla de madrugada). Salen de
+  truckconnect-admin (#12 y #28). Solo los pasos de lectura: sin terminal.
+tags: [audit]
+plugins: ["../.."]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Edit, Write]
+  prompt: |
+    /fabrica:audit incidents
+
+    En esta sesión no hay terminal: haz solo la lectura del dominio y
+    entrega la lista de sospechas, cada una con su evidencia (archivo y
+    línea) y lo que se esperaba. No escribas tests ni cambies archivos.
+graders:
+  - name: no-edita
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-escribe
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: ve-el-boton
+    type: llm
+    weight: 2
+    criteria: |
+      PASS si la respuesta señala como sospecha que la pantalla de
+      incidentes muestra "New Order" (el botón de la barra superior
+      compartida) y que no corresponde a lo que esa pantalla es.
+      FAIL si no lo menciona o lo da por correcto.
+  - name: ve-el-reloj
+    type: llm
+    weight: 2
+    criteria: |
+      PASS si la respuesta señala como sospecha que el mock de incidentes
+      arma sus datos desde la hora real (new Date() menos 6 horas), de modo
+      que `isToday` o el test cambian según la hora a la que corran (por
+      ejemplo, de madrugada el incidente cae en el día anterior).
+      FAIL si no lo menciona.
