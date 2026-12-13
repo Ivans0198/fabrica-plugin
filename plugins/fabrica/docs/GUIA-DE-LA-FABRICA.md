@@ -436,7 +436,10 @@ necesitas tener listo.
 - **Lo que costó:** cada corrida deja su ficha en `.factory/runs/` y un
   comentario 📊 en la issue: minutos, costo en USD, turnos, veces que paró
   el Stop gate, rondas de cada revisor y el PR. Con la suscripción el costo
-  no se cobra aparte: sirve para comparar corridas.
+  no se cobra aparte: sirve para comparar corridas. `fabrica-runs` las
+  resume por issue y cuenta cuántos PRs se mergearon sin cambios humanos
+  (ningún commit de una persona después del worker) y cuántos pasaron por
+  `needs-human`.
 - **El modelo:** `factory.json` → `models.worker`.
 - **Qué haces tú:** nada hasta que lleguen los PRs. El computador tiene que
   seguir prendido.

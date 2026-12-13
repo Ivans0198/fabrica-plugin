@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Resume las fichas de los workers y cuántos PRs se mergearon sin cambios humanos. Uso: fabrica-runs
+exec bash "$(dirname "$(readlink -f "$0")")/../scripts/run-report.sh" "$@"
