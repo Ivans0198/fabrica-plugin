@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Trae el plugin fabrica
@@ -88,7 +88,7 @@ jobs:
         run: fabrica-cmd install
       - name: Instala el navegador que necesitan los tests de captura de UI
         if: steps.repo.outputs.bootstrapped == 'true' && hashFiles('playwright.config.*') != ''
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       # En el orden del Stop gate. El e2e va en visual-baselines.yml, que
       # compara con la línea base de Linux.
       - name: Lint

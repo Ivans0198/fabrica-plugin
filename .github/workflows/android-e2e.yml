@@ -49,7 +49,7 @@ jobs:
   # flows se reparten en tandas de hasta FLOWS_PER_SHARD, cada una en su
   # emulador; scripts/android-e2e.sh corre solo los de su tanda.
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -104,7 +104,7 @@ jobs:
   android:
     needs: plan
     if: needs.plan.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     strategy:
       # Una tanda roja no corta las demás: se ven todos los flows rotos.
       fail-fast: false
@@ -150,8 +150,9 @@ jobs:
           fi
       # El runner trae unos 14 GB libres; el emulador, Gradle, la compilación
       # nativa y node_modules no caben con todo lo que viene instalado.
+      # En un runner propio no hay sudo ni hace falta: el host ya tiene espacio y KVM.
       - name: Libera espacio
-        if: steps.android.outputs.enabled == 'true'
+        if: steps.android.outputs.enabled == 'true' && runner.environment == 'github-hosted'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h / | tail -1
@@ -241,8 +242,9 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       # Sin KVM el emulador x86_64 corre emulado y no arranca a tiempo.
+      # En un runner propio no hay sudo ni hace falta: el host ya tiene espacio y KVM.
       - name: Activa KVM
-        if: steps.android.outputs.enabled == 'true'
+        if: steps.android.outputs.enabled == 'true' && runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
