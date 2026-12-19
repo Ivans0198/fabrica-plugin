@@ -23,7 +23,7 @@ jobs:
     # Solo con ready-for-dev. Una llamada vieja con los disparos que ya no
     # existen (el turno nocturno, a mano) no corre nada.
     if: github.event_name == 'issues' && github.event.label.name == 'ready-for-dev'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     # Por debajo del tope de 6h de GitHub: el agente tiene 110 y la espera de
     # los checks del auto-merge, 35.
     timeout-minutes: 150
@@ -106,7 +106,7 @@ jobs:
 
       - name: Instala el navegador para los tests de UI
         if: steps.gate.outputs.skip != 'true' && (hashFiles('playwright.config.*') != '')
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
 
       # El mismo lector que process-backlog.sh: valida el nombre, así que un
       # valor con espacios o saltos de línea no puede agregar argumentos.

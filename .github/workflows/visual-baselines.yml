@@ -59,7 +59,7 @@ jobs:
   # (truckconnect-mobile #179, 2026-12-04).
   changes:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
@@ -93,7 +93,7 @@ jobs:
   compare:
     needs: changes
     if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -117,7 +117,7 @@ jobs:
           else
             npm ci
           fi
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: Compara contra la línea base vinculante
         run: npx playwright test
       - name: Guarda el diff para que alguien lo mire
@@ -154,7 +154,7 @@ jobs:
     # exige que `compare` haya terminado en success(), y este job nunca
     # correría cuando compare falla.
     if: always() && github.event_name == 'push' && needs.compare.result == 'failure'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       # El checkout del proyecto (lee factory.json → factoryEpic) necesita
       # contents: read en un repo privado.
@@ -178,7 +178,7 @@ jobs:
 
   accept:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       contents: write
       pull-requests: write
@@ -234,7 +234,7 @@ jobs:
           else
             npm ci
           fi
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: Regenera la línea base
         id: update
         run: bash "$FABRICA/scripts/update-visual-baselines.sh"

@@ -26,7 +26,7 @@ on:
 jobs:
   cleanup:
     if: github.event_name == 'issues' && github.event.action == 'closed'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       issues: write
       # Declarar permisos deja en `none` todo lo que no se lista. Sin esto,
@@ -56,7 +56,7 @@ jobs:
 
   epic-status:
     if: github.event_name == 'issues'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       issues: write
       contents: read
@@ -78,7 +78,7 @@ jobs:
 
   reconcile-epics:
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       issues: write
       contents: read

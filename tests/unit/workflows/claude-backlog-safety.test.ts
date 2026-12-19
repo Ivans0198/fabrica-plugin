@@ -280,7 +280,7 @@ describe("el navegador de los tests de UI en la nube", () => {
       ) as { jobs: Record<string, { steps: Step[] }> };
       const all = Object.values(wf.jobs).flatMap((job) => job.steps);
       const install = all.findIndex((s) =>
-        s.run?.includes("npx playwright install --with-deps chromium"),
+        /npx playwright install .*chromium/.test(s.run ?? ""),
       );
       const agentAt = all.findIndex((s) =>
         s.uses?.startsWith("anthropics/claude-code-action"),

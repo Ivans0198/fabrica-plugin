@@ -235,6 +235,26 @@ Para gastar menos, baja el modelo de planeación y corre el backlog con
 sonnet. Cada respuesta corta a una pregunta de la spec con opus costó más de
 1 USD.
 
+### CI en tu propio computador
+
+Un runner propio es un programa de GitHub que corre los jobs de Actions en
+tu máquina. En repos privados es gratis y no gasta minutos. Sirve cuando se
+acaban los minutos del mes o GitHub frena los jobs por la facturación (los
+checks fallan en 2 segundos con "recent account payments have failed").
+
+1. En el repo: **Settings → Actions → Runners → New self-hosted runner**,
+   Linux. Sigue los pasos y agrega la etiqueta `fabrica` al configurarlo.
+   Un runner de repo sirve a un solo repo: instala uno por repo, cada uno en
+   su carpeta.
+2. Crea la variable del repo (**Settings → Secrets and variables → Actions →
+   Variables**) `FABRICA_RUNS_ON` con `["self-hosted","fabrica"]`.
+3. Deja el runner corriendo (`./run.sh`, o `./svc.sh install` para que
+   arranque solo).
+
+Sin la variable, todo sigue en los runners de GitHub. En tu máquina los
+jobs no usan `sudo`: Playwright, sus dependencias y KVM tienen que estar
+instalados. El CI solo corre con el computador prendido.
+
 ## Cuando algo falla
 
 | Síntoma                                | Qué significa                                                                                                      | Qué hacer                                                                                                                                                           |
