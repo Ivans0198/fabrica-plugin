@@ -698,6 +698,11 @@ nuevo al PR cancela la corrida anterior. Si falla, el artefacto `android-e2e` tr
 Metro, el logcat y las capturas de Maestro. Sin esas claves el job no corre
 nada. No reemplaza al teléfono real.
 
+El emulador usa por defecto una imagen sin servicios de Google, que pesa
+menos. Ahí la app no recibe ninguna ubicación. Si los flows la necesitan
+(por ejemplo, para confirmar una llegada al sitio), pon
+`"androidEmulatorTarget": "google_apis"` en `factory.json`.
+
 **Un PR que solo cambia documentación** (`*.md`, `*.mdx`, `*.txt`, `LICENSE`)
 no corre el emulador ni compara capturas: esos jobs salen como saltados y el
 PR queda en verde en un par de minutos, con lint, tipos y tests. En `main`

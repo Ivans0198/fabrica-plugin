@@ -139,8 +139,16 @@ jobs:
               echo "::error title=androidApk::factory.json → androidApk tiene que ser la ruta relativa del APK que deja commands.androidBuild (p. ej. android/app/build/outputs/apk/debug/app-debug.apk)."
               exit 1
             fi
+            # La imagen sin Google pesa menos. Con google_apis, expo-location
+            # recibe posiciones (truckconnect-mobile #238).
+            target=$(jq -r '.androidEmulatorTarget // "default"' factory.json)
+            if ! [[ "$target" =~ ^(default|google_apis)$ ]]; then
+              echo "::error title=androidEmulatorTarget::factory.json → androidEmulatorTarget solo puede ser default o google_apis (vale \"$target\")."
+              exit 1
+            fi
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "apk=$apk" >> "$GITHUB_OUTPUT"
+            echo "target=$target" >> "$GITHUB_OUTPUT"
             if jq -e '.commands.androidFingerprint | type == "array"' factory.json >/dev/null 2>&1; then
               echo "fingerprint=true" >> "$GITHUB_OUTPUT"
             fi
@@ -257,10 +265,11 @@ jobs:
         with:
           # Un repo privado corre en 2 núcleos y 7,7 GB: con la API 35 de
           # Google el emulador se quedó sin CPU (PR #21 de truckconnect-mobile).
-          # La 31 sin servicios de Google pesa menos.
+          # La 31 sin servicios de Google pesa menos. Un proyecto que necesita
+          # la ubicación pide google_apis en factory.json.
           api-level: 31
           arch: x86_64
-          target: default
+          target: ${{ steps.android.outputs.target }}
           ram-size: 2048M
           # La pantalla de un teléfono: con la de 320×640 por defecto, el
           # teclado tapaba el botón de entrar.

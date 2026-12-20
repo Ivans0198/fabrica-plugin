@@ -101,6 +101,24 @@ describe("android-e2e.yml", () => {
     expect(kvm).toBeLessThan(all.indexOf(emulator));
   });
 
+  // Sin servicios de Google, expo-location no recibe ninguna posición: con
+  // una geocerca ningún flow podía confirmar una llegada (truckconnect-mobile
+  // #238, 2026-12-20). La imagen sin Google sigue por defecto porque pesa
+  // menos.
+  it("la imagen del emulador sale de factory.json → androidEmulatorTarget, solo default o google_apis", () => {
+    const all = steps();
+    const emulator = all.find((s) =>
+      s.uses?.startsWith("reactivecircus/android-emulator-runner@"),
+    )!;
+    expect(emulator.with?.target).toBe("${{ steps.android.outputs.target }}");
+
+    const run = all.find((s) => s.id === "android")!.run ?? "";
+    expect(run).toContain("androidEmulatorTarget");
+    expect(run).toContain('// "default"');
+    expect(run).toMatch(/default\|google_apis/);
+    expect(run).toMatch(/echo "target=\$target" >> "\$GITHUB_OUTPUT"/);
+  });
+
   it("instala antes Java, las dependencias y Maestro en una versión fija", () => {
     const emulator = indexOf((s) =>
       Boolean(s.uses?.startsWith("reactivecircus/android-emulator-runner@")),
