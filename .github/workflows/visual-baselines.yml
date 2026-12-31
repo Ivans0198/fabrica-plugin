@@ -182,6 +182,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: read
     steps:
       - name: Exige la corrida revisada
         env:
@@ -239,6 +240,24 @@ jobs:
         id: update
         run: bash "$FABRICA/scripts/update-visual-baselines.sh"
         continue-on-error: true
+      # Solo entra lo que salió en el visual-diff que la persona miró: lo
+      # demás vuelve a como está en la rama (admin #92 a #95, capturas que
+      # nadie vio). keep-reviewed-baselines.sh lista lo descartado.
+      - name: Se queda solo con las capturas revisadas
+        if: steps.update.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REVIEWED_RUN_URL: ${{ inputs.reviewed_run_url }}
+        run: |
+          run_id=$(printf '%s' "$REVIEWED_RUN_URL" | sed -nE 's#.*/actions/runs/([0-9]+).*#\1#p')
+          if [ -z "$run_id" ]; then
+            echo "::error::reviewed_run_url no es la URL de una corrida de Actions (…/actions/runs/<id>)." >&2
+            exit 1
+          fi
+          dest="$RUNNER_TEMP/reviewed-visual-diff"
+          gh run download "$run_id" -n visual-diff -D "$dest"
+          bash "$FABRICA/scripts/keep-reviewed-baselines.sh" "$dest"
       - name: Commitea la línea base aceptada
         id: commit
         if: steps.update.outcome == 'failure'

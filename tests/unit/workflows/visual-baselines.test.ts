@@ -170,6 +170,22 @@ describe("visual-baselines.yml", () => {
     expect(runLines("accept")).toMatch(/-z "\$REVIEWED_RUN_URL"/);
   });
 
+  // admin #92 a #95: el accept regeneró y commiteó capturas que no estaban
+  // en el visual-diff revisado (teléfono corrido 16 px, nadie lo vio).
+  it("acepta solo las capturas del visual-diff de la corrida revisada", () => {
+    const accept = parseWorkflow().jobs.accept!;
+    const steps = stepsOf("accept");
+    const keep = steps.find((s) =>
+      (s.run ?? "").includes("keep-reviewed-baselines.sh"),
+    );
+    const commit = steps.find((s) => (s.run ?? "").includes("git commit"));
+
+    expect(keep).toBeDefined();
+    expect(keep!.run).toMatch(/gh run download "\$run_id" -n visual-diff/);
+    expect(steps.indexOf(keep!)).toBeLessThan(steps.indexOf(commit!));
+    expect(accept.permissions?.actions).toBe("read");
+  });
+
   it("no pega la URL revisada dentro del script, donde podría inyectar comandos", () => {
     expect(runLines("accept")).not.toMatch(/\$\{\{\s*inputs\./);
   });
