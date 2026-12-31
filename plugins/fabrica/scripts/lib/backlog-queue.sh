@@ -227,7 +227,7 @@ is_cloud_lane() {  # issue number -> 0 if it belongs to the cloud
 next_issue() {  # -> first eligible pending issue number, or empty
   # Skips issues already assigned to someone else (their claim is respected)
   # and the ones in the cloud's lane.
-  local lane=() list cloud=""
+  local lane=() list cloud="" blocked=""
   [ -n "$ONLY_LABEL" ] && lane=(--label "$ONLY_LABEL")
   for prio in "priority:high" "priority:medium" "priority:low" ""; do
     local pf=()
@@ -243,6 +243,7 @@ next_issue() {  # -> first eligible pending issue number, or empty
     for n in $(printf '%s\n' "$list" | sort -n); do
       if is_cloud_lane "$n"; then cloud="$cloud #$n"; continue; fi
       if ! is_blocked "$n"; then echo "$n"; return; fi
+      [[ " $blocked " == *" #$n ("* ]] || blocked="$blocked $(blocked_desc "$n")"
     done
   done
   # Con ONLY_ISSUE no se toma otra: decir por qué esa no salió.
@@ -255,6 +256,28 @@ next_issue() {  # -> first eligible pending issue number, or empty
   if [ -n "$cloud" ]; then
     echo "ℹ En la nube (ready-for-dev):$cloud. El local no las toma; para dárselas, quita ready-for-dev." >&2
   fi
+  # Tampoco decía cuáles esperaban un merge (admin #121, 2026-12-31) ni
+  # cuáles estaban abiertas sin pending (admin, 2026-12-18): "vacía" con seis
+  # issues listas para trabajar.
+  if [ -n "$blocked" ]; then
+    echo "ℹ Bloqueadas:$blocked. Salen solas cuando se cierre lo que esperan." >&2
+  fi
+  [ -n "${ONLY_ISSUE:-}" ] && return 0
+  local outside
+  outside=$(gh issue list --limit 500 --state open --json number,labels --jq \
+    '.[] | select([.labels[].name] | any(. == "pending" or . == "in-progress" or . == "epic" or . == "ready-for-dev") | not) | .number' \
+    2>/dev/null | sort -n | sed 's/^/#/' | tr '\n' ' ' | sed 's/ $//') || outside=""
+  if [ -n "$outside" ]; then
+    echo "ℹ Abiertas fuera de la cola (sin pending): $outside. Para encolar una: fabrica-task-status N Todo." >&2
+  fi
+}
+
+# "#N (espera #a #b)": qué issues abiertas bloquean a N.
+blocked_desc() {  # issue number
+  local n="$1" labels waits
+  labels=$(gh issue view "$n" --json labels -q '.labels[].name' 2>/dev/null) || labels=""
+  waits=$(open_blockers "$labels" | sed 's/^/#/' | tr '\n' ' ' | sed 's/ $//')
+  printf '#%s (espera %s)' "$n" "${waits:-?}"
 }
 
 # Labels an issue needs-human, unassigns it, moves its board card to Blocked

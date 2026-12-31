@@ -86,7 +86,10 @@ case "$1 $2" in
 esac
 case "$1 $2" in
   "api user") echo "\${FAKE_ME-tester}" ;;
-  "issue list") for n in \${FAKE_PENDING:-}; do echo "$n"; done ;;
+  "issue list")
+    # FAKE_OUTSIDE: las abiertas que no están en la cola ("N etiquetas").
+    case "$*" in *number,labels*) printf '%s\n' "\${FAKE_OUTSIDE:-}" | sed '/^$/d'; exit 0 ;; esac
+    for n in \${FAKE_PENDING:-}; do echo "$n"; done ;;
   "issue view")
     n="$3"; shift 3
     case "$*" in
@@ -234,6 +237,46 @@ describe("comandos de la cola", () => {
       expect(stderr).toMatch(/#13/);
       expect(stderr).toMatch(/ready-for-dev/);
       expect(stderr).toMatch(/nube/);
+    },
+    TIMEOUT,
+  );
+
+  // truckconnect-admin (2026-12-18): seis issues abiertas sin pending y el
+  // backlog dijo solo "No hay issues elegibles". La persona no supo por qué.
+  it(
+    "fabrica-next-issue nombra las abiertas que no están en la cola",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "",
+        FAKE_OUTSIDE: "42\n43",
+      });
+
+      expect(code).toBe(1);
+      expect(stderr).toMatch(/#42 #43/);
+      expect(stderr).toMatch(/sin pending/);
+    },
+    TIMEOUT,
+  );
+
+  // admin #121 (2026-12-31): la cola quedaba "vacía" con issues pending
+  // esperando un merge, sin decir cuáles ni de qué dependían.
+  it(
+    "fabrica-next-issue nombra las pending bloqueadas y de qué dependen",
+    async () => {
+      const { repo, env } = await project();
+
+      const { code, stderr } = await run(["next"], repo, {
+        ...env,
+        FAKE_PENDING: "3",
+        FAKE_LABELS_3: "pending blocked-by-9",
+        FAKE_STATE_9: "OPEN",
+      });
+
+      expect(code).toBe(1);
+      expect(stderr).toMatch(/#3 \(espera #9\)/);
     },
     TIMEOUT,
   );
