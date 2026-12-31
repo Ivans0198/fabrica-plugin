@@ -74,6 +74,11 @@ describe("guardia del worker", () => {
     "git push origin +impl-7",
     "git push origin --delete impl-3",
     "cd sub && git push origin HEAD:refs/heads/main",
+    // admin #82 (PR #98): el worker aceptó sus propias capturas lanzando
+    // visual-baselines.yml. Eso lo hace una persona después de mirarlas.
+    "gh workflow run visual-baselines.yml --ref impl-82 -f reviewed_run_url=x",
+    'gh workflow run "Visual baselines (Linux)" --ref impl-82',
+    "gh api -X POST repos/o/r/actions/workflows/visual-baselines.yml/dispatches -f ref=impl-82",
   ])(
     "un worker no puede correr: %s",
     async (command) => {
@@ -92,6 +97,8 @@ describe("guardia del worker", () => {
     "git push",
     "gh pr create --draft --body-file /tmp/pr-7.md",
     "gh pr view 12 --json mergeable",
+    "gh run view 123 --log-failed",
+    "gh workflow list",
     "git log origin/main..HEAD",
     "echo 'gh pr merge' > notas.txt",
   ])(

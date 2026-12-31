@@ -1255,6 +1255,91 @@ describe("guard de árbol limpio", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // admin #80 (PR #91) y #82 (PR #98): el worker commiteó sus propias
+  // capturas de referencia, sin que nadie las mirara. Las acepta una persona
+  // con visual-baselines.yml, que commitea como github-actions[bot].
+  it.each([
+    ["commiteada por el worker", "git add -A && git commit -q -m capturas", 2],
+    ["sin commitear", "true", 2],
+    [
+      "aceptada por el bot",
+      "git add -A && git -c user.name='github-actions[bot]' commit -q -m accept",
+      0,
+    ],
+  ])(
+    "en una rama impl-N, una captura de referencia %s",
+    async (_case, after, expected) => {
+      ({ workDir, originDir } = await createFixtureRepo());
+      const { code: prepared, stderr: prepError } = await runBashScript(
+        workDir,
+        `set -e
+         mkdir -p tests/ui.spec.ts-snapshots
+         echo old > tests/ui.spec.ts-snapshots/home-chromium-linux.png
+         git add -A && git commit -q -m base && git push -q origin HEAD:main
+         git checkout -q -b impl-7
+         echo new > tests/ui.spec.ts-snapshots/home-chromium-linux.png
+         ${after}`,
+      );
+      expect(prepared, prepError).toBe(0);
+      const { binDir } = await installChecksRanMarkerBin();
+      stubBinDir = binDir;
+
+      const { code, stderr } = await runStopGate(workDir, {
+        ...process.env,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      });
+
+      expect(code, stderr).toBe(expected);
+      if (expected === 2) {
+        expect(stderr).toContain(
+          "tests/ui.spec.ts-snapshots/home-chromium-linux.png",
+        );
+        expect(stderr).toMatch(/visual-baselines/);
+      }
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  // mobile #244 (PR #247): la issue tenía ui-review y el worker escribió
+  // "lo revisé yo mismo" sin lanzar al ui-reviewer. fabrica-backlog pone
+  // FABRICA_UI_REVIEW=1 cuando la issue lo pide.
+  it.each([
+    ["sin ronda del ui-reviewer", "", 2],
+    ["con una ronda que pide cambios", "Major: el botón tapa el texto", 2],
+    ["con la última ronda aprobada", "APPROVED", 0],
+  ])(
+    "con FABRICA_UI_REVIEW=1, %s",
+    async (_case, report, expected) => {
+      ({ workDir, originDir } = await createFixtureRepo());
+      const write = report
+        ? `mkdir -p .factory/review && printf '%s\n' 'Major: viejo' > .factory/review/ui-round-1.md && printf '%s\n' '${report}' > .factory/review/ui-round-2.md`
+        : "true";
+      const { code: prepared, stderr: prepError } = await runBashScript(
+        workDir,
+        `set -e
+         echo '.factory/' >> .gitignore
+         git add -A && git commit -q -m ignore && git push -q origin HEAD:main
+         git checkout -q -b impl-7
+         echo 'export const foo = 2;' > src/lib/foo.ts
+         git commit -qam cambio
+         ${write}`,
+      );
+      expect(prepared, prepError).toBe(0);
+      const { binDir } = await installChecksRanMarkerBin();
+      stubBinDir = binDir;
+
+      const { code, stderr } = await runStopGate(workDir, {
+        ...process.env,
+        PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+        FABRICA_UI_REVIEW: "1",
+      });
+
+      expect(code, stderr).toBe(expected);
+      if (expected === 2) expect(stderr).toMatch(/ui-reviewer/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   // Conventional Commits, en inglés (decidido el 2026-11-26). El gate solo mira
   // los commits que no se subieron: arreglarlos no pide --force, y el
   // historial de antes de la fábrica no lo traba.

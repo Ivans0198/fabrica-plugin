@@ -219,6 +219,8 @@ jobs:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
           # hooks/worker-guard.sh: el agente no mergea ni empuja a la rama base.
           FABRICA_WORKER: "1"
+          # hooks/stop-gate.sh: con ui-review, no termina sin el ui-reviewer.
+          FABRICA_UI_REVIEW: ${{ contains(github.event.issue.labels.*.name, 'ui-review') && '1' || '' }}
         with:
           # El runner no tiene el .env.local del proyecto. Si los tests de
           # integración necesitan servicios reales, sus valores van como

@@ -238,3 +238,34 @@ factory_read_value() {
     *) echo "⚠ ${state#@@error@@ }" >&2 ;;
   esac
 }
+
+# factory_ui_review_policy: review.uiReview de factory.json (always, label u
+# off); "label" si falta o no se puede leer.
+factory_ui_review_policy() {
+  local v=""
+  [ -f "$FACTORY_CONFIG_FILE" ] && command -v jq > /dev/null 2>&1 &&
+    v=$(jq -r '.review.uiReview // empty' "$FACTORY_CONFIG_FILE" 2> /dev/null | tr -d '\r')
+  case "$v" in
+    always | off) printf '%s\n' "$v" ;;
+    *) printf 'label\n' ;;
+  esac
+}
+
+# ui_review_required <etiquetas, una por línea>: 0 si la issue necesita al
+# ui-reviewer. Con la etiqueta ui-review, salvo que la política sea off. Con
+# "always" también lo pide cada cambio de UI, pero eso lo decide el worker.
+ui_review_required() {
+  [ "$(factory_ui_review_policy)" != off ] || return 1
+  printf '%s\n' "$1" | grep -qx 'ui-review'
+}
+
+# ui_review_approved <checkout>: 0 si la última ronda guardada del
+# ui-reviewer (.factory/review/ui-round-N.md, la de N mayor) dice APPROVED en
+# una línea sola.
+ui_review_approved() {
+  local dir="${1:-.}" last
+  last=$(find "$dir/.factory/review" -maxdepth 1 -name 'ui-round-*.md' 2> /dev/null |
+    sed -E 's/.*ui-round-([0-9]+)\.md$/\1 &/' | sort -n | tail -n 1 | cut -d' ' -f2-)
+  [ -n "$last" ] || return 1
+  grep -qE '^[[:space:]`*]*APPROVED[[:space:]`*.]*$' "$last"
+}

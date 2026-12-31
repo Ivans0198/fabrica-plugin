@@ -125,6 +125,33 @@ Revert those changes (git checkout origin/<base> -- <file>, then commit). If the
   if changed_since_base | grep -qx 'factory.json'; then
     fail "❌ An issue branch must not change factory.json: it decides which commands the hooks run. Revert it (git checkout origin/<base> -- factory.json, then commit). If the ticket really needs another command, stop and release the issue with fabrica-release N --needs-human \"<what factory.json needs>\"."
   fi
+  # Visual baselines are accepted by a person through visual-baselines.yml,
+  # which commits as github-actions[bot]. The worker committed its own twice
+  # (admin #80, PR #91; admin #82, PR #98): 14 PNGs nobody looked at. A
+  # baseline is fine only if its last change on the branch came from the bot.
+  own_baselines=""
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if ! git diff --quiet HEAD -- "$f" 2>/dev/null || [ -z "$(git ls-files -- "$f")" ]; then
+      own_baselines="$own_baselines
+$f"
+      continue
+    fi
+    author=$(git log -1 --format=%an -- "$f" 2>/dev/null)
+    [ "$author" = "github-actions[bot]" ] || own_baselines="$own_baselines
+$f"
+  done <<<"$(changed_since_base | grep -E -- '-snapshots/[^/]+\.png$' || true)"
+  # The issue needs the ui-reviewer (fabrica-backlog sets FABRICA_UI_REVIEW=1
+  # from the ui-review label and review.uiReview). mobile #244 (PR #247): the
+  # worker skipped it and wrote "I reviewed it myself".
+  if [ "${FABRICA_UI_REVIEW:-}" = 1 ] && [ "$(factory_ui_review_policy)" != off ] &&
+    ! ui_review_approved .; then
+    fail "❌ This issue needs the fabrica:ui-reviewer (label ui-review) and there is no approved round: the last .factory/review/ui-round-N.md must say APPROVED. Launch fabrica:ui-reviewer (lifecycle step 5), save its reply verbatim and fix every Blocker and Major. Reviewing the screenshots yourself does not count."
+  fi
+  if [ -n "$own_baselines" ]; then
+    fail "❌ An issue branch must not change visual baselines itself. Changed:$own_baselines
+Restore them (git checkout origin/<base> -- <file> for each, or git rm a new one, then commit). A person accepts new screenshots from the PR with visual-baselines.yml after looking at them; list in the PR description which ones change and why."
+  fi
 fi
 
 # Commit format guard: with factory.json → commitFormat "conventional", the
