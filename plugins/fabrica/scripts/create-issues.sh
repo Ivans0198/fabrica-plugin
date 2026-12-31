@@ -163,7 +163,8 @@ while IFS=$'\t' read -r i key title priority size deps <&3; do
     gh api --method POST "repos/$REPO/issues/$EPIC/sub_issues" -F "sub_issue_id=$id" > /dev/null < /dev/null
   fi
   if [ -n "$(get new "$key")" ]; then
-    bash "$SCRIPT_DIR/task-status.sh" "$n" "Todo" > /dev/null 2>&1 < /dev/null \
+    # Sin encolar todavía: pending va al final, cuando todo quedó enlazado.
+    FABRICA_NO_QUEUE=1 bash "$SCRIPT_DIR/task-status.sh" "$n" "Todo" > /dev/null 2>&1 < /dev/null \
       || echo "  ⚠ no pude poner #$n en Todo del tablero (¿token sin permiso 'project'?)" >&2
   fi
 done 3<<< "$PLAN"
