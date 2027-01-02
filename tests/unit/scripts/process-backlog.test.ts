@@ -127,6 +127,9 @@ if [ "$1" = "pr" ] && [ "$2" = "list" ]; then
     echo "gh: API rate limit exceeded" >&2
     exit 1
   fi
+  case "$*" in
+    *changedFiles*) echo "\${EMPTY_PR:-}"; exit 0 ;;
+  esac
   echo "\${PR_LIST_COUNT:-0}"
   exit 0
 fi
@@ -1569,6 +1572,37 @@ describe("worker sin PR", () => {
       const log = await readLog(logFile);
       expect(log).not.toMatch(/needs-human/);
       expect(log).not.toMatch(/issue comment 42/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  // admin #117 (PR #122): el contrato ya se cumplía, el worker abrió un PR
+  // sin cambios y esperó 90 min un visual que no iba a correr.
+  it(
+    "cierra el PR vacío y deja la issue en needs-human",
+    async () => {
+      workDir = await setupWorkDir();
+      await writeProjectConfig(workDir, FULL_STATUS_OPTIONS);
+      const { binDir, logFile } = await installFakeGh(workDir);
+
+      await runBash(
+        "source scripts/process-backlog.sh; ME=tester; check_worker_left_no_pr 42",
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          ISSUE_VIEW_JSON: OPEN_IN_PROGRESS_ISSUE,
+          PR_LIST_COUNT: "1",
+          EMPTY_PR: "122",
+        },
+      );
+
+      const log = await readLog(logFile);
+      expect(log).toMatch(/pr close 122 --comment/);
+      expect(log).toMatch(
+        /issue edit 42 --add-label needs-human --remove-label in-progress/,
+      );
+      expect(log).toMatch(/issue comment 42/);
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );

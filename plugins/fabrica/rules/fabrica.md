@@ -306,7 +306,14 @@ Execute these steps IN ORDER:
 body -q .body` → edit → `gh issue edit N --body-file`). A box you cannot back
    with a test stays unchecked and gets a comment explaining why.
 
-7. **PR**: write the description to a file, in `factory.json` → `docLang`
+7. **PR**. **Nothing to change?** If the branch has no diff against the base
+   (`git diff --quiet origin/<base>...HEAD`) because the issue already held,
+   never open a PR: an empty one waits for checks that never run (admin
+   #117). Comment on the issue which existing passing tests prove each
+   criterion, then close it: `gh issue close N --reason completed`. The
+   orchestrator closes an empty PR and flags `needs-human`.
+
+   Otherwise write the description to a file, in `factory.json` → `docLang`
    (English only when `docLang` is `en`), and open it as draft:
    `gh pr create --draft --body-file /tmp/pr-N.md`. The body MUST contain
    `Closes #N`, a summary of what was implemented, a one-line justification for
