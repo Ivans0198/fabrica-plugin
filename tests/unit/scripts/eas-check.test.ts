@@ -327,4 +327,66 @@ describe("fabrica-eas-check", () => {
     },
     TIMEOUT,
   );
+
+  // mobile #224 (2026-12-18): la URL salía de las variables de EAS
+  // (`environment`) y eas-check la exigía en eas.json; hubo que renombrar el
+  // perfil a demo-* para pasar, y un demo-* exigía los datos de prueba.
+  it(
+    "un perfil con environment de EAS no necesita la URL en eas.json",
+    async () => {
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["street-testflight"] = {
+        distribution: "store",
+        autoIncrement: true,
+        environment: "preview",
+        env: {},
+      };
+      const repo = await project(eas);
+
+      const { code, stderr } = await run(["street-testflight"], repo);
+
+      expect(code, stderr).toBe(0);
+      expect(stderr).toMatch(/eas env:list --environment preview/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "un demo-* con environment y sin EXPO_PUBLIC_DEMO es una demo contra la API real",
+    async () => {
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["demo-street"] = {
+        distribution: "internal",
+        autoIncrement: true,
+        android: { buildType: "apk" },
+        environment: "preview",
+      };
+      const repo = await project(eas);
+
+      const { code, stderr } = await run(["demo-street"], repo);
+
+      expect(code, stderr).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "con environment, una URL fija en eas.json se sigue revisando",
+    async () => {
+      const eas = clone();
+      (eas.build as Record<string, unknown>)["street"] = {
+        distribution: "internal",
+        autoIncrement: true,
+        android: { buildType: "apk" },
+        environment: "preview",
+        env: { EXPO_PUBLIC_API_URL: "http://10.0.2.2:3000" },
+      };
+      const repo = await project(eas);
+
+      const { code } = await run(["street"], repo);
+
+      expect(code).toBe(1);
+    },
+    TIMEOUT,
+  );
 });
