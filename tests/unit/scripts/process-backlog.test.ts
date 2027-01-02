@@ -2929,3 +2929,57 @@ describe("procesos que deja el worker", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 });
+
+// 2026-12-25: un TLS timeout de gh cortó fabrica-backlog al arrancar.
+describe("cola con la red inestable", () => {
+  let workDir = "";
+
+  afterEach(async () => {
+    if (workDir) {
+      await rm(workDir, REMOVE_TEMP_DIR_OPTIONS);
+      workDir = "";
+    }
+  });
+
+  const flaky = (failures: number) =>
+    `source scripts/process-backlog.sh
+     next_issue() {
+       c=$(cat tries 2>/dev/null || echo 0); c=$((c + 1)); echo "$c" > tries
+       [ "$c" -gt ${failures} ] || return 1
+       echo 7
+     }
+     FABRICA_GH_RETRIES=3 FABRICA_GH_RETRY_SECONDS=0 next_issue_retrying`;
+
+  it(
+    "reintenta leer la cola cuando gh falla y sigue con la issue",
+    async () => {
+      workDir = await setupWorkDir();
+
+      const { code, stdout, stderr } = await runBash(
+        flaky(2),
+        workDir,
+        process.env,
+      );
+
+      expect(code).toBe(0);
+      expect(stdout.trim().split("\n").at(-1)).toBe("7");
+      expect(stderr).toMatch(/intento 2 de 3/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "se rinde después del último intento",
+    async () => {
+      workDir = await setupWorkDir();
+
+      const { code } = await runBash(flaky(3), workDir, process.env);
+
+      expect(code).not.toBe(0);
+      expect((await readFile(path.join(workDir, "tries"), "utf8")).trim()).toBe(
+        "3",
+      );
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+});

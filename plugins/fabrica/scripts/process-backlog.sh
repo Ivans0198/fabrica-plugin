@@ -426,6 +426,22 @@ run_worker() {
   WORKER_PID=$!
 }
 
+# Un corte de red de gh (TLS timeout, 2026-12-25) no es una cola rota:
+# se reintenta unas veces antes de rendirse.
+next_issue_retrying() {
+  local tries="${FABRICA_GH_RETRIES:-3}" wait="${FABRICA_GH_RETRY_SECONDS:-20}" i=1 out
+  while :; do
+    if out=$(next_issue); then
+      [ -z "$out" ] || printf '%s\n' "$out"
+      return 0
+    fi
+    [ "$i" -lt "$tries" ] || return 1
+    i=$((i + 1))
+    echo "↻ No pude leer la cola; intento $i de $tries en ${wait}s" >&2
+    sleep "$wait"
+  done
+}
+
 main() {
   check_plugin_ready || exit 1
   reconcile_board   # (must run after the function definitions above)
@@ -436,7 +452,7 @@ main() {
   while [ "$PROCESSED" -lt "$MAX_ISSUES" ]; do
     WORKER_LAUNCHED=""
     TICKET_OUTCOME_RECORDED=""
-    if ! N=$(next_issue); then
+    if ! N=$(next_issue_retrying); then
       echo "❌ No pude leer la cola. Processed: $PROCESSED"
       exit 1
     fi
