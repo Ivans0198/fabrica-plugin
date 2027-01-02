@@ -58,6 +58,13 @@ directory. Follow the structure exactly.
    the table says why. `/fabrica:issues` does this check with
    `fabrica-create-issues`; here it is yours.
 
+10. **Look for a duplicate.** Search the open issues with two or three
+    words of the title and the main file:
+    `gh issue list --state open --search "<words>" --json number,title,labels`.
+    If one looks like the same bug or request, show it to the user before
+    creating: they close one, or the new one gets `blocked-by-N` (admin #45
+    and #48 were the same bug, and their two PRs collided).
+
 **Where this skill stops.** A feature with several stories is planned with
 `/fabrica:spec`, `/fabrica:plan` and `/fabrica:tasks`, and its issues are
 created by `/fabrica:issues`, which chains them and checks them against

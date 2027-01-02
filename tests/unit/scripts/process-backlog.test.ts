@@ -127,6 +127,9 @@ if [ "$1" = "pr" ] && [ "$2" = "list" ]; then
     echo "gh: API rate limit exceeded" >&2
     exit 1
   fi
+  case "$*" in
+    *changedFiles*) echo "\${EMPTY_PR:-}"; exit 0 ;;
+  esac
   echo "\${PR_LIST_COUNT:-0}"
   exit 0
 fi
@@ -1573,6 +1576,37 @@ describe("worker sin PR", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // admin #117 (PR #122): el contrato ya se cumplía, el worker abrió un PR
+  // sin cambios y esperó 90 min un visual que no iba a correr.
+  it(
+    "cierra el PR vacío y deja la issue en needs-human",
+    async () => {
+      workDir = await setupWorkDir();
+      await writeProjectConfig(workDir, FULL_STATUS_OPTIONS);
+      const { binDir, logFile } = await installFakeGh(workDir);
+
+      await runBash(
+        "source scripts/process-backlog.sh; ME=tester; check_worker_left_no_pr 42",
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          ISSUE_VIEW_JSON: OPEN_IN_PROGRESS_ISSUE,
+          PR_LIST_COUNT: "1",
+          EMPTY_PR: "122",
+        },
+      );
+
+      const log = await readLog(logFile);
+      expect(log).toMatch(/pr close 122 --comment/);
+      expect(log).toMatch(
+        /issue edit 42 --add-label needs-human --remove-label in-progress/,
+      );
+      expect(log).toMatch(/issue comment 42/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   // mobile #244 (PR #247): con ui-review, el worker abrió el PR sin lanzar al
   // ui-reviewer. Sin una ronda aprobada, el PR no cuenta como terminado.
   it.each([
@@ -2891,6 +2925,60 @@ describe("procesos que deja el worker", () => {
         for (const p of [inside, outside])
           if (alive(p.pid!)) process.kill(p.pid!);
       }
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+});
+
+// 2026-12-25: un TLS timeout de gh cortó fabrica-backlog al arrancar.
+describe("cola con la red inestable", () => {
+  let workDir = "";
+
+  afterEach(async () => {
+    if (workDir) {
+      await rm(workDir, REMOVE_TEMP_DIR_OPTIONS);
+      workDir = "";
+    }
+  });
+
+  const flaky = (failures: number) =>
+    `source scripts/process-backlog.sh
+     next_issue() {
+       c=$(cat tries 2>/dev/null || echo 0); c=$((c + 1)); echo "$c" > tries
+       [ "$c" -gt ${failures} ] || return 1
+       echo 7
+     }
+     FABRICA_GH_RETRIES=3 FABRICA_GH_RETRY_SECONDS=0 next_issue_retrying`;
+
+  it(
+    "reintenta leer la cola cuando gh falla y sigue con la issue",
+    async () => {
+      workDir = await setupWorkDir();
+
+      const { code, stdout, stderr } = await runBash(
+        flaky(2),
+        workDir,
+        process.env,
+      );
+
+      expect(code).toBe(0);
+      expect(stdout.trim().split("\n").at(-1)).toBe("7");
+      expect(stderr).toMatch(/intento 2 de 3/);
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "se rinde después del último intento",
+    async () => {
+      workDir = await setupWorkDir();
+
+      const { code } = await runBash(flaky(3), workDir, process.env);
+
+      expect(code).not.toBe(0);
+      expect((await readFile(path.join(workDir, "tries"), "utf8")).trim()).toBe(
+        "3",
+      );
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );

@@ -191,10 +191,33 @@ describe("scripts/update-visual-baselines.sh", () => {
     const invocations = (await readFile(logFile, "utf8")).trim().split("\n");
     expect(invocations).toEqual([
       "playwright test",
-      "playwright test --update-snapshots",
+      "playwright test --update-snapshots --max-failures=5",
     ]);
     expect(await stagedFiles(workDir)).toBe(
       "tests/ui.spec.ts-snapshots/home-desktop-light-chromium-linux.png",
+    );
+  });
+
+  // admin #98 (2026-12-26): el accept corrió casi 5 h con cada prueba vencida.
+  // Al regenerar, una captura distinta no falla: lo que falla es un error real.
+  it("corta la regeneración tras FABRICA_VISUAL_MAX_FAILURES errores", async () => {
+    workDir = await mkdtemp(path.join(tmpdir(), "update-baselines-"));
+    await initGitRepoWithCommittedSnapshot(workDir);
+    const { binDir, logFile } = await installFakeNpx(workDir, {
+      firstCompareExit: 1,
+      regenerateChangesFile: true,
+    });
+    const env = {
+      ...process.env,
+      PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+      FABRICA_VISUAL_MAX_FAILURES: "12",
+    };
+
+    await runScript(workDir, env);
+
+    const invocations = (await readFile(logFile, "utf8")).trim().split("\n");
+    expect(invocations[1]).toBe(
+      "playwright test --update-snapshots --max-failures=12",
     );
   });
 

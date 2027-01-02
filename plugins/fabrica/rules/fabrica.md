@@ -63,7 +63,12 @@ enforces this; you cannot end the session with failing checks.
      a failing capture stops the test and hides the ones after it, which
      then get accepted unseen;
    - no loading indicator, skeleton or real clock in a screenshot of a
-     loaded state: mock the data and fix the time.
+     loaded state: mock the data and fix the time. Every test reads the one
+     instant in `tests/support/clock.ts`: `page.clock.setFixedTime(E2E_NOW)`
+     before `page.goto`, `vi.setSystemTime(E2E_NOW)` in a unit test that
+     formats or compares dates, and a mock backend in the dev server gets it
+     through `webServer.env`. A date that changes by itself every day is a
+     flaky baseline, even when the test passes today.
      Open the PNGs you generated before you push and check they show what the
      test name says.
    - for every screenshot the visual job lists as changed, download the
@@ -306,7 +311,14 @@ Execute these steps IN ORDER:
 body -q .body` → edit → `gh issue edit N --body-file`). A box you cannot back
    with a test stays unchecked and gets a comment explaining why.
 
-7. **PR**: write the description to a file, in `factory.json` → `docLang`
+7. **PR**. **Nothing to change?** If the branch has no diff against the base
+   (`git diff --quiet origin/<base>...HEAD`) because the issue already held,
+   never open a PR: an empty one waits for checks that never run (admin
+   #117). Comment on the issue which existing passing tests prove each
+   criterion, then close it: `gh issue close N --reason completed`. The
+   orchestrator closes an empty PR and flags `needs-human`.
+
+   Otherwise write the description to a file, in `factory.json` → `docLang`
    (English only when `docLang` is `en`), and open it as draft:
    `gh pr create --draft --body-file /tmp/pr-N.md`. The body MUST contain
    `Closes #N`, a summary of what was implemented, a one-line justification for

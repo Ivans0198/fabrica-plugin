@@ -171,7 +171,14 @@ es lo esperado.
    que aprobarlas en el PR con **Approve and run** (el comentario del bot
    trae el link). Con el token, arrancan solas.
 4. **Mergea cuando todo esté en verde.** Mergear antes deja `main` con el
-   código nuevo y la captura vieja.
+   código nuevo y la captura vieja. El PR del worker sale en borrador:
+   `gh pr ready N` antes de `gh pr merge N`.
+
+`compare` se corta a los 45 min y `accept` a los 90. Al regenerar, `accept`
+para tras 5 errores que no son de píxeles (servidor caído, pruebas
+vencidas). Un proyecto grande los cambia con las variables del repo
+`FABRICA_VISUAL_COMPARE_MINUTES`, `FABRICA_VISUAL_ACCEPT_MINUTES` y
+`FABRICA_VISUAL_MAX_FAILURES`.
 
 No lo hagas sin mirar: la regresión visual existe para que un píxel cambiado
 no pase sin que lo veas. Las pruebas de fidelidad (comparar contra el diseño

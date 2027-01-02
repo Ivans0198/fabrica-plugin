@@ -237,7 +237,10 @@ Revisa el worktree \`impl-$n\`, arregla lo que falla o ajusta la issue, y retóm
 Retómala con \`/fabrica:backlog $n\` para que el worker lance al ui-reviewer y corrija lo que encuentre."
     return 0
   fi
-  pr_declares_closes "$n" && return 0
+  if pr_declares_closes "$n"; then
+    close_empty_pr "$n"
+    return 0
+  fi
 
   last_commit=$(git -C "$wt_dir" log --oneline -1 2>/dev/null || echo "sin commits")
   dirty_count=$(dirty_file_count "$wt_dir")
@@ -249,6 +252,22 @@ Retómala con \`/fabrica:backlog $n\` para que el worker lance al ui-reviewer y 
 **Archivos sin commitear**: $dirty_count.
 
 Revisa el worktree \`impl-$n\` antes de decidir cómo retomarlo: puede que el trabajo esté casi terminado y solo falte abrir el PR, o que se haya detenido a mitad de camino."
+}
+
+# Un PR sin archivos cambiados no entrega nada: en admin #117 (PR #122) el
+# contrato ya se cumplía y el worker esperó 90 min un visual que no iba a
+# correr. Las reglas le piden no abrirlo; si lo abrió igual, se cierra y una
+# persona decide si la issue ya estaba hecha.
+close_empty_pr() {  # issue number
+  local n="$1" pr
+  pr=$(gh pr list --state open --limit 100 --json number,headRefName,changedFiles \
+    --jq "[.[] | select(.headRefName | test(\"^(worktree-)?impl-$n\$\")) | select(.changedFiles == 0) | .number] | first // empty" 2>/dev/null) || return 0
+  [ -n "$pr" ] || return 0
+  echo "⚠ El PR #$pr de #$n no cambia ningún archivo: lo cierro y dejo la issue en needs-human"
+  gh pr close "$pr" --comment "🤖 Cerrado por la fábrica: no cambia ningún archivo respecto de la rama base." >/dev/null 2>&1 || true
+  flag_needs_human "$n" "🤖 **El PR #$pr no cambiaba nada** y lo cerré. Puede que la issue ya se cumpliera antes de empezar.
+
+Si es así, ciérrala con un comentario que diga qué tests lo prueban. Si no, ajusta la issue y retómala con \`/fabrica:backlog $n\`."
 }
 
 # Lo que el worker dejó corriendo en su worktree (un `next dev`, un
@@ -407,6 +426,22 @@ run_worker() {
   WORKER_PID=$!
 }
 
+# Un corte de red de gh (TLS timeout, 2026-12-25) no es una cola rota:
+# se reintenta unas veces antes de rendirse.
+next_issue_retrying() {
+  local tries="${FABRICA_GH_RETRIES:-3}" wait="${FABRICA_GH_RETRY_SECONDS:-20}" i=1 out
+  while :; do
+    if out=$(next_issue); then
+      [ -z "$out" ] || printf '%s\n' "$out"
+      return 0
+    fi
+    [ "$i" -lt "$tries" ] || return 1
+    i=$((i + 1))
+    echo "↻ No pude leer la cola; intento $i de $tries en ${wait}s" >&2
+    sleep "$wait"
+  done
+}
+
 main() {
   check_plugin_ready || exit 1
   reconcile_board   # (must run after the function definitions above)
@@ -417,7 +452,7 @@ main() {
   while [ "$PROCESSED" -lt "$MAX_ISSUES" ]; do
     WORKER_LAUNCHED=""
     TICKET_OUTCOME_RECORDED=""
-    if ! N=$(next_issue); then
+    if ! N=$(next_issue_retrying); then
       echo "❌ No pude leer la cola. Processed: $PROCESSED"
       exit 1
     fi

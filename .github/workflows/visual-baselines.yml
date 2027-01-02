@@ -94,6 +94,9 @@ jobs:
     needs: changes
     if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
+    # Tope por si el servidor no levanta y cada prueba vence (admin #98,
+    # casi 5 h). Hoy tarda unos 25 min; un proyecto grande sube la variable.
+    timeout-minutes: ${{ fromJSON(vars.FABRICA_VISUAL_COMPARE_MINUTES || '45') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -179,6 +182,8 @@ jobs:
   accept:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ fromJSON(vars.FABRICA_RUNS_ON || '"ubuntu-latest"') }}
+    # Compara y regenera, así que tarda el doble que compare (unos 40 min).
+    timeout-minutes: ${{ fromJSON(vars.FABRICA_VISUAL_ACCEPT_MINUTES || '90') }}
     permissions:
       contents: write
       pull-requests: write
@@ -238,6 +243,8 @@ jobs:
       - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: Regenera la línea base
         id: update
+        env:
+          FABRICA_VISUAL_MAX_FAILURES: ${{ vars.FABRICA_VISUAL_MAX_FAILURES }}
         run: bash "$FABRICA/scripts/update-visual-baselines.sh"
         continue-on-error: true
       # Solo entra lo que salió en el visual-diff que la persona miró: lo

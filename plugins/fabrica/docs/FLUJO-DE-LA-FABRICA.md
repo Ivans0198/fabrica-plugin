@@ -155,7 +155,8 @@ stateDiagram-v2
   issue N; la etiqueta se va sola.
 - **`in-progress`**: un worker la tomó y trabaja en `impl-N`.
 - **PR en borrador**: el trabajo terminó. Si cambió la pantalla, las
-  capturas pasan por ti (ver el manual, "Capturas visuales").
+  capturas pasan por ti (ver el manual, "Capturas visuales"). Para
+  mergearlo a mano, primero `gh pr ready N`.
 - **`needs-human`**: el worker se rindió y dejó un comentario con lo que
   falta. Se retoma devolviéndola a `pending`.
 - **Cerrada**: el merge del PR la cierra y desbloquea las que esperaban.

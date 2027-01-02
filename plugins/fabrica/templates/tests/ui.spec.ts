@@ -38,6 +38,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { E2E_NOW } from "./support/clock";
 import { shouldCreateMissingSnapshot } from "./support/missing-snapshot-policy";
 import { snapshotCreatedNotice } from "./support/visual-baseline-notice";
 
@@ -123,6 +124,7 @@ for (const vp of viewports) {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     test("matches approved baseline", async ({ page }) => {
+      await page.clock.setFixedTime(E2E_NOW);
       await page.goto(APP_URL);
       // networkidle nunca llega mientras el dev server compila bajo carga paralela.
       // Lo que de verdad mueve píxeles son las fuentes y las imágenes, y
@@ -150,6 +152,7 @@ for (const vp of viewports) {
     });
 
     test("has no horizontal scroll", async ({ page }) => {
+      await page.clock.setFixedTime(E2E_NOW);
       await page.goto(APP_URL);
       const overflow = await page.evaluate(
         () =>
@@ -162,6 +165,7 @@ for (const vp of viewports) {
 }
 
 test("has no accessibility violations (axe-core)", async ({ page }) => {
+  await page.clock.setFixedTime(E2E_NOW);
   await page.goto(APP_URL);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
