@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Formatea con factory.json → format todo lo que la rama cambió respecto de la base.
+exec bash "$(dirname "$(readlink -f "$0")")/../scripts/format-changed.sh" "$@"

@@ -619,7 +619,9 @@ describe.each(READERS)("comandos de factory.json (lector: %s)", (reader) => {
   it(
     "un check que se pasa de su plazo cuenta como fallido",
     async () => {
-      await prepare(() => ({ test: ["sleep", "5"] }));
+      // El check dura 60 s y el plazo es 1 s. El tope de 15 s deja margen a
+      // un runner cargado y aun así prueba que el gate lo cortó.
+      await prepare(() => ({ test: ["sleep", "60"] }));
 
       const start = Date.now();
       const { code, stderr } = await runStopGate(workDir, {
@@ -630,7 +632,7 @@ describe.each(READERS)("comandos de factory.json (lector: %s)", (reader) => {
 
       expect(code).toBe(2);
       expect(stderr).toMatch(/plazo|timed out/i);
-      expect(Date.now() - start).toBeLessThan(4000);
+      expect(Date.now() - start).toBeLessThan(15_000);
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );

@@ -2917,7 +2917,11 @@ describe("procesos que deja el worker", () => {
         );
 
         expect(code).toBe(0);
-        await new Promise((r) => setTimeout(r, 300));
+        // Con el runner cargado, el proceso tarda en morir y en que node lo
+        // recoja: se espera hasta 10 s en vez de 300 ms fijos.
+        const deadline = Date.now() + 10_000;
+        while (alive(inside.pid!) && Date.now() < deadline)
+          await new Promise((r) => setTimeout(r, 100));
         expect(alive(inside.pid!)).toBe(false);
         expect(alive(outside.pid!)).toBe(true);
         expect(stdout).toMatch(new RegExp(`${inside.pid}`));
