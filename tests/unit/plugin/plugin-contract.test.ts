@@ -915,6 +915,37 @@ describe("planeación con Spec Kit", () => {
 
   // Lo que faltó en la prueba con truckconnect-mobile (bitácora, 2026-11-26).
   describe("lo que faltó en truckconnect-mobile", () => {
+    // mobile #224 (2026-12-18): `--auto-submit` no puede con
+    // `--non-interactive`, y el build local evalúa app.config sin las
+    // variables del environment de EAS.
+    it("publish separa build y submit, y dice cómo pasar la URL en local", () => {
+      const publish = read("skills/publish/SKILL.md").replace(/\s+/g, " ");
+
+      expect(publish).not.toMatch(/--no-wait --auto-submit/);
+      expect(publish).toMatch(
+        /eas submit -p ios --profile \S+ --id <id> --non-interactive/,
+      );
+      expect(publish).toMatch(/EXPO_PUBLIC_API_URL=\S+ eas build/);
+      expect(publish).toContain('process.env.EAS_BUILD === "true"');
+    });
+
+    // mobile #231 (2026-12-18): el GPS simulado daba enteros y escondió que
+    // la API rechaza más de 2 decimales; el iPhone real recibió 400 en todo.
+    it("las reglas piden datos simulados con forma real y un test de contrato", () => {
+      const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+
+      expect(rules).toMatch(/shaped like the real ones/);
+      expect(rules).toMatch(/contract test/);
+    });
+
+    // 2026-12-18: `pkill -f` con un patrón mató dos veces la propia shell.
+    it("las reglas paran los procesos por PID, nunca con pkill -f", () => {
+      const rules = read("rules/fabrica.md").replace(/\s+/g, " ");
+
+      expect(rules).toMatch(/by the PID you saved/);
+      expect(rules).toMatch(/never `pkill -f`/);
+    });
+
     const guide = () => read("docs/GUIA-DE-LA-FABRICA.md");
     const bootstrap = () => read("skills/bootstrap/SKILL.md");
 

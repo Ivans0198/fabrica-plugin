@@ -101,6 +101,12 @@ hace con sus tests. Este skill no los escribe.
    solo URLs y flags, nunca un secreto. Un secreto (el token de Sentry, una
    clave de un servicio) lo carga la persona con `eas env:create`; tú solo le
    dices el nombre.
+   Un perfil con `environment` toma las variables de EAS, y solo el builder
+   de EAS las tiene: `eas build` desde la laptop evalúa `app.config` antes
+   de subir, sin ellas. Si la config corta cuando falta la URL, pásala en la
+   terminal (`EXPO_PUBLIC_API_URL=https://api.ejemplo.com eas build ...`) o
+   haz que esa guardia solo corra en el builder
+   (`process.env.EAS_BUILD === "true"`), en una issue (mobile #224).
 4. **Lo que hace la persona.** Dale los pasos exactos y espera a que
    termine, en su terminal, con `!` delante para que la salida llegue aquí:
    1. Crear la cuenta en expo.dev. Si la app es de una empresa, mejor una
@@ -219,8 +225,13 @@ obligatoria.
 
 4. **Los builds siguientes.** Con las credenciales y la clave en EAS, los
    lanzas tú:
-   `eas build -p ios --profile demo-testflight --non-interactive --no-wait
---auto-submit`. El número de build sube solo (`autoIncrement`).
+   `eas build -p ios --profile demo-testflight --non-interactive --no-wait`,
+   lo sigues con `eas build:view <id> --json` hasta `FINISHED`, y lo envías
+   aparte:
+   `eas submit -p ios --profile demo-testflight --id <id> --non-interactive`.
+   No uses `--auto-submit`: con `--non-interactive` falla porque no puede
+   elegir la clave de App Store Connect (mobile #224). El número de build
+   sube solo (`autoIncrement`).
 5. **TestFlight.** En App Store Connect, la persona:
    - se agrega como tester interno (hasta 100 usuarios de App Store Connect,
      sin revisión de Apple);
