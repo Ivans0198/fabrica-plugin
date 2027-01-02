@@ -63,7 +63,12 @@ enforces this; you cannot end the session with failing checks.
      a failing capture stops the test and hides the ones after it, which
      then get accepted unseen;
    - no loading indicator, skeleton or real clock in a screenshot of a
-     loaded state: mock the data and fix the time.
+     loaded state: mock the data and fix the time. Every test reads the one
+     instant in `tests/support/clock.ts`: `page.clock.setFixedTime(E2E_NOW)`
+     before `page.goto`, `vi.setSystemTime(E2E_NOW)` in a unit test that
+     formats or compares dates, and a mock backend in the dev server gets it
+     through `webServer.env`. A date that changes by itself every day is a
+     flaky baseline, even when the test passes today.
      Open the PNGs you generated before you push and check they show what the
      test name says.
    - for every screenshot the visual job lists as changed, download the
