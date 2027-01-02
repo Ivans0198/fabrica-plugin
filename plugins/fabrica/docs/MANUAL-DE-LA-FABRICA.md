@@ -219,6 +219,36 @@ te da. El link queda en `factory.json` → `distribution` y en
 Apple Developer y corres una vez el primer build y el primer envío en tu
 terminal, con tu Apple ID; después los builds los lanza Claude.
 
+### La demo
+
+La demo se actualiza con `fabrica-demo-deploy`, después de mergear una
+épica. Corre en orden los pasos de `factory.json` → `demo.steps` y espera a
+que `demo.url` + `demo.healthPath` responda:
+
+```json
+"demo": {
+  "url": "https://demo.ejemplo.com",
+  "healthPath": "/health",
+  "envFile": ".demo.env",
+  "steps": [
+    ["pnpm", "build"],
+    ["pnpm", "prisma", "migrate", "deploy"],
+    ["pnpm", "seed:demo"],
+    ["fly", "deploy"]
+  ]
+}
+```
+
+- El seed va en cada deploy, así que tiene que poder correr dos veces sin
+  duplicar nada. Sin él, lo que agrega una épica (feriados, tarifas) no
+  llega a la demo.
+- `envFile` trae los secretos de la demo, una línea `CLAVE=valor` cada una.
+  Solo se carga si está en `.gitignore`, y nunca se imprime.
+- El último paso reinicia lo que sirve la demo: `fly deploy`, o un script
+  del proyecto que apaga el proceso por su PID y lo levanta otra vez.
+- Después, la tarea de Polish recorre `quickstart.md` contra la demo: la API
+  con curl y las pantallas con Playwright.
+
 Una prueba que nombra `/src/main.ts` falla contra producción, porque ahí el
 script compilado se llama `/assets/index-*.js`. Es normal, y la skill lo
 dice así.
@@ -321,6 +351,8 @@ gh secret set FABRICA_PUSH_TOKEN            # opcional
 /fabrica:backlog                            # una issue por llamada; /clear entre una y otra
 claude --model sonnet "/fabrica:backlog"    # que el código lo escriba sonnet
 /fabrica:publish                            # una vez: publica en Vercel y prueba producción
+fabrica-demo-deploy                         # después de una épica: build, migrar, seed, reiniciar
+fabrica-merge-queue 12 13 14                # PRs que tocan lo mismo, en serie
 
 # Estado de la cola
 gh issue list --label pending
