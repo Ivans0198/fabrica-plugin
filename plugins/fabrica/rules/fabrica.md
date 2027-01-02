@@ -57,6 +57,14 @@ enforces this; you cannot end the session with failing checks.
    with `visual-baselines.yml`, so say in the PR description which
    screenshots change and why. Copy that list from the visual job's
    "Capturas para revisar" summary (`gh run view <id>`), never from memory.
+   Every spec takes its screenshots through `tests/support/screenshot.ts`:
+   `capturePage` for a screen with nothing on top, `captureElement` for a
+   dialog, a card or a section below the first screen (it captures only that
+   element and puts its inner scroll back to 0), and
+   `expectNoSidewaysScroll` once per screen and viewport. What the project
+   must hide (a counter badge, a map) goes into `HIDE_UNSTABLE_CHROME` in
+   that file. Import them; never copy them into a spec.
+
    What the screenshots must cover:
    - every new visible state the ticket adds (empty, error, loading only
      when it is a real state, a notice, a dialog, a permission screen) has
@@ -86,6 +94,7 @@ enforces this; you cannot end the session with failing checks.
      `"always"` = every UI change; `"label"` (default, and the value when the
      file or the key is missing) = only when this issue carries the `ui-review`
      label; `"off"` = never.
+
 5. The `fabrica:code-reviewer` subagent has replied `APPROVED`: no Blocker and no
    Major findings open (step 5 of the lifecycle).
 6. Budget: 5 correction cycles TOTAL across all
