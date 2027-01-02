@@ -683,6 +683,16 @@ describe("planeación con Spec Kit", () => {
     expect(body).toMatch(/sizes \+ files \+ dependencies/);
   });
 
+  // admin #45 y #48 (2026-12-18): el mismo bug en dos tickets sueltos, y dos
+  // PRs que chocaron.
+  it("write-ticket busca una issue abierta igual antes de crear", () => {
+    const body = read("skills/write-ticket/SKILL.md").replace(/\s+/g, " ");
+
+    expect(body).toMatch(/Look for a duplicate/);
+    expect(body).toContain("gh issue list --state open --search");
+    expect(body).toMatch(/show it to the user before creating/);
+  });
+
   // truckconnect-api #117 y #118 (2026-12-08): los cuerpos quedaron en
   // /tmp/tickets-106/ y el modo auto negó el rm -rf; hubo que borrar
   // archivo por archivo.
