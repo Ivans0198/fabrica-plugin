@@ -282,7 +282,11 @@ Execute these steps IN ORDER:
    with the base: `git fetch origin && git rebase origin/<base>`, where
    `<base>` is `factory.json` → `baseBranch` (`main` if missing). If the
    branch is already pushed, `git merge origin/<base>` instead: never
-   force-push.
+   force-push. After syncing, run `fabrica-format` (it formats everything
+   the branch changed, not only what you edited), then `fabrica-cmd
+typecheck` and `fabrica-cmd test` again, and commit what they fixed. A
+   merge without conflicts can still break the build: git kept two copies of
+   the same function in one file and only the type check saw it.
 
 5. **Review**: launch `fabrica:code-reviewer` (and `fabrica:ui-reviewer` ONLY when the UI-review
    policy in `factory.json` → `review.uiReview` applies; see Definition of
