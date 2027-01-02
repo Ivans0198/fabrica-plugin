@@ -51,6 +51,9 @@ function guard(
       env,
       stdio: ["pipe", "ignore", "pipe"],
     });
+    // Fuera de un worker el hook sale sin leer la entrada: escribirle da
+    // EPIPE si ya terminó, según cuánto tarde el runner. No es un fallo.
+    child.stdin.on("error", () => undefined);
     child.stdin.end(
       JSON.stringify({ tool_name: tool, tool_input: { command }, cwd }),
     );
