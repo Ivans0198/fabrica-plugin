@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { pluginFile } from "../../support/plugin-paths";
 
-const UI_SPEC_PATH = pluginFile("tests/ui.spec.ts");
+// Las capturas de la plantilla salen del helper compartido (punto 11).
+const UI_SPEC_PATH = pluginFile("tests/support/screenshot.ts");
 
 /**
  * El presupuesto de diferencia de una captura tiene que ser ABSOLUTO.
@@ -60,11 +61,19 @@ describe("capturas con imágenes diferidas", () => {
 describe("capturas sin el indicador de desarrollo de Next", () => {
   it("las opciones comunes de captura ocultan nextjs-portal", () => {
     const source = readFileSync(UI_SPEC_PATH, "utf8");
+    const hidden = source.slice(
+      source.indexOf("export const HIDE_UNSTABLE_CHROME"),
+      source.indexOf("`;", source.indexOf("export const HIDE_UNSTABLE_CHROME")),
+    );
     const options = source.slice(
-      source.indexOf("const SCREENSHOT_OPTIONS"),
-      source.indexOf("} as const;", source.indexOf("const SCREENSHOT_OPTIONS")),
+      source.indexOf("export const SCREENSHOT_OPTIONS"),
+      source.indexOf(
+        "} as const;",
+        source.indexOf("export const SCREENSHOT_OPTIONS"),
+      ),
     );
 
-    expect(options).toMatch(/style:.*nextjs-portal.*display:\s*none/s);
+    expect(hidden).toMatch(/nextjs-portal\s*\{\s*display:\s*none/);
+    expect(options).toMatch(/style: HIDE_UNSTABLE_CHROME/);
   });
 });
