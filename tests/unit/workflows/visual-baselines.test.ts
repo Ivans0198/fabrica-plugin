@@ -29,6 +29,7 @@ interface WorkflowStep {
 
 interface WorkflowJob {
   if?: string;
+  "timeout-minutes"?: number | string;
   needs?: string | string[];
   permissions?: Record<string, string>;
   steps: WorkflowStep[];
@@ -309,5 +310,37 @@ describe("visual-baselines.yml en un PR de documentación", () => {
     const accept = parseWorkflow().jobs.accept!;
 
     expect(accept.needs ?? []).not.toContain("changes");
+  });
+});
+
+// admin #98 (2026-12-26): el accept corrió casi 5 h. Hoy compare tarda unos
+// 25 min y accept unos 40 en admin y mobile.
+describe("visual-baselines.yml con tope de tiempo", () => {
+  it("compare se corta a los 45 min salvo que el proyecto pida otro tope", () => {
+    const compare = parseWorkflow().jobs.compare!;
+
+    expect(String(compare["timeout-minutes"])).toBe(
+      "${{ fromJSON(vars.FABRICA_VISUAL_COMPARE_MINUTES || '45') }}",
+    );
+  });
+
+  it("accept se corta a los 90 min salvo que el proyecto pida otro tope", () => {
+    const accept = parseWorkflow().jobs.accept!;
+
+    expect(String(accept["timeout-minutes"])).toBe(
+      "${{ fromJSON(vars.FABRICA_VISUAL_ACCEPT_MINUTES || '90') }}",
+    );
+  });
+
+  it("accept pasa al script el máximo de errores que el proyecto fije", () => {
+    const update = stepsOf("accept").find(
+      (s) => s.name === "Regenera la línea base",
+    ) as WorkflowStep & {
+      env?: Record<string, string>;
+    };
+
+    expect(update.env?.FABRICA_VISUAL_MAX_FAILURES).toBe(
+      "${{ vars.FABRICA_VISUAL_MAX_FAILURES }}",
+    );
   });
 });

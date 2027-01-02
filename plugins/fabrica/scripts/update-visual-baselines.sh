@@ -35,7 +35,9 @@ if npx playwright test; then
 fi
 
 echo "update-visual-baselines: la comparación falló, regenerando desde esta rama." >&2
-npx playwright test --update-snapshots
+# Al regenerar, una captura distinta no falla: lo que falla es un error real
+# (servidor caído, prueba vencida). Tras unos pocos, seguir solo gasta CI.
+npx playwright test --update-snapshots --max-failures="${FABRICA_VISUAL_MAX_FAILURES:-5}"
 git ls-files -z --modified --others --exclude-standard -- "$SNAPSHOTS_PATHSPEC" |
   xargs -0 -r git add --
 
