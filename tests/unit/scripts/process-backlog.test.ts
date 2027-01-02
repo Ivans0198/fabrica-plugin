@@ -1573,6 +1573,51 @@ describe("worker sin PR", () => {
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );
 
+  // mobile #244 (PR #247): con ui-review, el worker abrió el PR sin lanzar al
+  // ui-reviewer. Sin una ronda aprobada, el PR no cuenta como terminado.
+  it.each([
+    ["sin ronda del ui-reviewer", null, true],
+    ["con la última ronda aprobada", "APPROVED", false],
+  ])(
+    "con ui-review y PR, %s",
+    async (_case, report, flagged) => {
+      workDir = await setupWorkDir();
+      await writeProjectConfig(workDir, FULL_STATUS_OPTIONS);
+      const { binDir, logFile } = await installFakeGh(workDir);
+      if (report) {
+        const reviewDir = path.join(
+          workDir,
+          ".claude/worktrees/impl-42/.factory/review",
+        );
+        await mkdir(reviewDir, { recursive: true });
+        await writeFile(path.join(reviewDir, "ui-round-1.md"), `${report}\n`);
+      }
+
+      await runBash(
+        "source scripts/process-backlog.sh; ME=tester; START_LABELS=$'in-progress\\nui-review'; check_worker_left_no_pr 42",
+        workDir,
+        {
+          ...process.env,
+          PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
+          ISSUE_VIEW_JSON: JSON.stringify({
+            state: "OPEN",
+            labels: [{ name: "in-progress" }, { name: "ui-review" }],
+          }),
+          PR_LIST_COUNT: "1",
+        },
+      );
+
+      const log = await readLog(logFile);
+      if (flagged) {
+        expect(log).toMatch(/issue edit 42 --add-label needs-human/);
+        expect(log).toMatch(/issue comment 42/);
+      } else {
+        expect(log).not.toMatch(/needs-human/);
+      }
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+
   // El gate se rinde dejando `.factory/gate-gave-up` y prohíbe el PR solo en
   // el texto de las reglas: si el worker lo abre igual, no puede contar como
   // éxito.
@@ -2786,6 +2831,66 @@ describe("reglas del proyecto que frenan el ciclo", () => {
       expect(stderr).toContain("Bash(git commit:*)");
       expect(stderr).not.toContain("Bash(docker:*)");
       expect(await readLog(claude.logFile)).toBe("");
+    },
+    REAL_PROCESS_TEST_TIMEOUT_MS,
+  );
+});
+
+// admin #135 (PR #136, 2026-12-31): el worker dejó corriendo su `next dev
+// -p 3400` y el visual del PR falló dos veces con el puerto ocupado, porque
+// el runner era la misma máquina.
+describe("procesos que deja el worker", () => {
+  let workDir = "";
+
+  afterEach(async () => {
+    if (workDir) {
+      await rm(workDir, REMOVE_TEMP_DIR_OPTIONS);
+      workDir = "";
+    }
+  });
+
+  it.runIf(process.platform === "linux")(
+    "al terminar, apaga los procesos que siguen corriendo en su worktree y no otros",
+    async () => {
+      workDir = await setupWorkDir();
+      const wt = path.join(workDir, ".claude/worktrees/impl-42");
+      const other = path.join(workDir, "otra-carpeta");
+      await mkdir(wt, { recursive: true });
+      await mkdir(other, { recursive: true });
+      const inside = spawn("sleep", ["300"], {
+        cwd: wt,
+        detached: true,
+        stdio: "ignore",
+      });
+      const outside = spawn("sleep", ["300"], {
+        cwd: other,
+        detached: true,
+        stdio: "ignore",
+      });
+      const alive = (pid: number) => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      try {
+        const { code, stdout } = await runBash(
+          "source scripts/process-backlog.sh; stop_worktree_processes 42",
+          workDir,
+          process.env,
+        );
+
+        expect(code).toBe(0);
+        await new Promise((r) => setTimeout(r, 300));
+        expect(alive(inside.pid!)).toBe(false);
+        expect(alive(outside.pid!)).toBe(true);
+        expect(stdout).toMatch(new RegExp(`${inside.pid}`));
+      } finally {
+        for (const p of [inside, outside])
+          if (alive(p.pid!)) process.kill(p.pid!);
+      }
     },
     REAL_PROCESS_TEST_TIMEOUT_MS,
   );

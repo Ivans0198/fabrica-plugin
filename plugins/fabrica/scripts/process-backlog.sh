@@ -227,6 +227,16 @@ check_worker_left_no_pr() {  # issue number
 Revisa el worktree \`impl-$n\`, arregla lo que falla o ajusta la issue, y retómala con \`/fabrica:backlog $n\`."
     return 0
   fi
+  # Con ui-review, el PR sin una ronda aprobada del ui-reviewer no es un
+  # final: el worker de mobile #244 (PR #247) se la saltó y escribió "lo
+  # revisé yo mismo". El Stop gate ya lo pide; esto cubre un gate apagado.
+  if ui_review_required "$labels" && ! ui_review_approved "$wt_dir"; then
+    echo "⚠ #$n pedía el ui-reviewer y no hay una ronda aprobada: needs-human"
+    flag_needs_human "$n" "🤖 **Falta la revisión de UI.** La issue tiene \`ui-review\` y en \`$wt_dir/.factory/review/\` no hay una ronda del \`fabrica:ui-reviewer\` que diga APPROVED. Si hay un PR, no lo mergees así.
+
+Retómala con \`/fabrica:backlog $n\` para que el worker lance al ui-reviewer y corrija lo que encuentre."
+    return 0
+  fi
   pr_declares_closes "$n" && return 0
 
   last_commit=$(git -C "$wt_dir" log --oneline -1 2>/dev/null || echo "sin commits")
@@ -239,6 +249,34 @@ Revisa el worktree \`impl-$n\`, arregla lo que falla o ajusta la issue, y retóm
 **Archivos sin commitear**: $dirty_count.
 
 Revisa el worktree \`impl-$n\` antes de decidir cómo retomarlo: puede que el trabajo esté casi terminado y solo falte abrir el PR, o que se haya detenido a mitad de camino."
+}
+
+# Lo que el worker dejó corriendo en su worktree (un `next dev`, un
+# Playwright colgado) sigue ocupando puertos cuando él termina. En admin #135
+# (2026-12-31) su `next dev -p 3400` tumbó dos veces el visual del PR, porque
+# el runner era la misma máquina. Apaga los procesos cuyo cwd está dentro del
+# worktree, nunca este mismo script.
+stop_worktree_processes() {  # issue number
+  local n="$1" dir pids="" p cwd
+  dir=$(cd "$(worktree_dir_for "$n")" 2>/dev/null && pwd -P) || return 0
+  if [ -d /proc/self ]; then
+    for p in /proc/[0-9]*; do
+      cwd=$(readlink "$p/cwd" 2>/dev/null) || continue
+      case "$cwd" in "$dir" | "$dir"/*) pids="$pids ${p#/proc/}" ;; esac
+    done
+  elif command -v lsof >/dev/null 2>&1; then
+    pids=$(lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="$dir" '
+      /^p/ { pid = substr($0, 2) }
+      /^n/ { n = substr($0, 2); if (n == d || index(n, d "/") == 1) print pid }')
+  fi
+  local mine=" $$ ${BASHPID:-} "
+  local killed=""
+  for p in $pids; do
+    [[ "$mine" == *" $p "* ]] && continue
+    kill "$p" 2>/dev/null && killed="$killed $p"
+  done
+  [ -z "$killed" ] || echo "🧹 Apagué lo que el worker dejó corriendo en $(worktree_dir_for "$n"):$killed"
+  return 0
 }
 
 # Lo que el worker escribió, junto a su worktree: .claude/worktrees/ está
@@ -356,6 +394,8 @@ run_worker() {
     export FABRICA_BASE="$(base_branch)"
     # Ya reclamada y con su worktree: fabrica-claim no la vuelve a reclamar.
     export FABRICA_CLAIMED="$n"
+    # hooks/stop-gate.sh: con ui-review, no termina sin el ui-reviewer.
+    if ui_review_required "${START_LABELS:-}"; then export FABRICA_UI_REVIEW=1; fi
     exec claude -p "$(bash "$SCRIPT_DIR/worker-prompt.sh" one "$n")" \
       --permission-mode "$PERMISSION_MODE" \
       --max-turns "$MAX_TURNS" \
@@ -473,6 +513,7 @@ main() {
       WORKER_EXIT_CODE=$?
     fi
     finish_worker_output "$N" || true
+    stop_worktree_processes "$N"
     cat "$(worker_output_file "$N")" 2>/dev/null || true
     handle_worker_exit "$N" "$WORKER_EXIT_CODE"
     TICKET_OUTCOME_RECORDED=1

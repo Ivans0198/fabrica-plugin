@@ -42,6 +42,14 @@ while IFS= read -r segment; do
   if [[ " $segment " =~ [[:space:]]gh[[:space:]]+api[[:space:]] ]] && [[ "$segment " =~ /merge[[:space:]] ]]; then
     block "mergear un PR"
   fi
+  # admin #82 (PR #98): el worker lanzó visual-baselines.yml y aceptó sus
+  # propias capturas. Lanzar un workflow a mano no es parte de una issue.
+  if [[ " $segment " =~ [[:space:]]gh[[:space:]]+workflow[[:space:]]+run[[:space:]] ]]; then
+    block "lanzar workflows a mano (gh workflow run); aceptar capturas es de una persona"
+  fi
+  if [[ " $segment " =~ [[:space:]]gh[[:space:]]+api[[:space:]] ]] && [[ "$segment " =~ /dispatches[[:space:]] ]]; then
+    block "lanzar workflows a mano (dispatches); aceptar capturas es de una persona"
+  fi
   # git [opciones] push [opciones] <remoto> <refspec>...
   i=0
   while [ "$i" -lt "${#words[@]}" ] && [ "${words[$i]}" != git ]; do i=$((i + 1)); done
