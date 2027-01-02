@@ -174,6 +174,14 @@ es lo esperado.
    código nuevo y la captura vieja. El PR del worker sale en borrador:
    `gh pr ready N` antes de `gh pr merge N`.
 
+Varios PRs que tocan los mismos archivos (los de una épica) se mergean en
+serie: `fabrica-merge-queue 12 13 14`. Cada uno pasa a listo, se pone al día
+con lo recién mergeado, espera su CI y se mergea. La cola para en el primero
+que no queda verde y no toca los siguientes: arréglalo o acepta sus capturas
+y vuelve a correrla desde ese. El método de merge sale de `factory.json` →
+`mergeMethod` (`merge`, `squash` o `rebase`; `merge` si falta), o de
+`--method`.
+
 `compare` se corta a los 45 min y `accept` a los 90. Al regenerar, `accept`
 para tras 5 errores que no son de píxeles (servidor caído, pruebas
 vencidas). Un proyecto grande los cambia con las variables del repo
