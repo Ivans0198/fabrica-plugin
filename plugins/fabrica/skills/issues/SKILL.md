@@ -83,6 +83,17 @@ Lee `spec.md`, `plan.md` y `tasks.md` de la carpeta y escribe
   `tasks.md` pone a dos historias en paralelo pero sus tareas nombran el mismo
   archivo: el script rechaza ese plan, porque sus PRs chocarían. Pregúntale a
   la persona cuál va primero.
+- **Una historia que va en otro repo** (la spec dice que la hace la API o la
+  app móvil) lleva `"repo": "owner/nombre"`. Se crea allá, colgada de la
+  épica y en el tablero de ese repo. No depende del Setup de este repo, ni
+  Polish tiene que esperarla. No renombres las fases de `tasks.md` para
+  esconderla.
+- **Dependencias entre repos**: `dependsOn` puede nombrar una historia de
+  otro repo. Esa issue se crea fuera de la cola, en Blocked, con un
+  comentario que dice a cuál espera. Cuando se cierre, la persona la pasa a
+  Todo.
+- `"queue": false` crea una issue fuera de la cola, en Blocked: la que espera
+  una decisión de la persona.
 - `tasks` lleva los IDs de las tareas de esa issue, incluidas sus tareas de
   test.
 - Tamaño S (hasta 2 horas) o M (hasta un día). Una L se parte en la spec antes
@@ -99,8 +110,11 @@ Lee `spec.md`, `plan.md` y `tasks.md` de la carpeta y escribe
 Calcula la huella del JSON (`sha256sum .factory/state/issues-<N>.json`, o
 `shasum -a 256` en macOS) y muestra:
 
-| clave | título | fase | prioridad | tamaño | depende de | tareas | etiquetas sugeridas |
-| ----- | ------ | ---- | --------- | ------ | ---------- | ------ | ------------------- |
+| clave | título | fase | repo | prioridad | tamaño | depende de | cola | tareas | etiquetas sugeridas |
+| ----- | ------ | ---- | ---- | --------- | ------ | ---------- | ---- | ------ | ------------------- |
+
+"repo" queda vacío para este repo. "cola" dice "no" para las que van a
+Blocked (`queue: false` o esperan a otro repo).
 
 En "etiquetas sugeridas" van `auto-merge` y `ui-review` cuando corresponda,
 con una línea de por qué. `auto-merge` solo para trabajo mecánico y bien
@@ -128,7 +142,8 @@ final las encola. Si se corta, se vuelve a correr igual y no duplica nada. Si
 falla, muestra su mensaje: no crees issues a mano para completar.
 
 El script nunca pone `auto-merge` ni `ui-review`; las pones tú después de
-crearlas (`gh issue edit <n> --add-label ui-review`):
+crearlas (`gh issue edit <n> --add-label ui-review`, con
+`-R owner/nombre` si la issue es de otro repo):
 
 - Si la persona aprueba la tabla, pon `ui-review` en las issues donde la tabla
   la sugería, salvo que haya dicho otra cosa. Aprobar la tabla es aprobar lo

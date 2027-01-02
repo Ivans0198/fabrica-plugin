@@ -79,6 +79,8 @@ const TASKS_MD = `# Tasks: Favoritos
 
 interface Entry {
   key: string;
+  repo?: string;
+  queue?: boolean;
   phase: string;
   story?: string;
   title: string;
@@ -150,6 +152,17 @@ const FAKE_GH = `#!/usr/bin/env bash
 S="$FAKE_GH_STATE"
 mkdir -p "$S/issues"
 printf '%s\\n' "$*" >> "$S/log"
+# -R/--repo puede ir en cualquier lugar; sin él, el repo de GH_REPO.
+R="\${GH_REPO:-acme/repo}"
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -R | --repo) R="$2"; shift 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- "\${args[@]}"
+repo_of() { cat "$S/issues/$1.repo" 2>/dev/null || echo acme/repo; }
 json_issue() { # n
   node -e '
     const fs = require("fs"); const [dir, n] = process.argv.slice(1);
@@ -176,6 +189,7 @@ case "$1 $2" in
     echo "$count" > "$S/count"
     n=$((100 + count))
     : > "$S/issues/$n.labels"
+    printf '%s' "$R" > "$S/issues/$n.repo"
     while [ $# -gt 0 ]; do
       case "$1" in
         --title=*) printf '%s' "\${1#--title=}" > "$S/issues/$n.title" ;;
@@ -185,7 +199,14 @@ case "$1 $2" in
       esac
       shift
     done
-    echo "https://github.com/acme/repo/issues/$n"; exit 0 ;;
+    echo "https://github.com/$R/issues/$n"; exit 0 ;;
+  "issue comment")
+    n="$3"; shift 3
+    while [ $# -gt 0 ]; do
+      [ "$1" = "--body" ] && printf '%s\\n' "$2" >> "$S/issues/$n.comments"
+      shift
+    done
+    exit 0 ;;
   "issue edit")
     n="$3"; shift 3
     while [ $# -gt 0 ]; do
@@ -203,6 +224,7 @@ case "$1 $2" in
     for f in "$S"/issues/*.title; do
       [ -f "$f" ] || continue
       n=$(basename "$f" .title)
+      [ "$(repo_of "$n")" = "$R" ] || continue
       [ "$first" = 1 ] || printf ','
       json_issue "$n"
       first=0
@@ -230,6 +252,16 @@ if [ "$1" = "api" ] && [ "$2" = "--method" ]; then
   echo "$epic" > "$S/issues/$((id - 900000)).parent"
   exit 0
 fi
+case "$1 $2" in
+  "api repos/"*"/contents/.plan/project.json")
+    repo=$(echo "$2" | sed 's#repos/\\(.*\\)/contents/.*#\\1#')
+    case " \${FAKE_BOARDS:-} " in
+      *" $repo "*)
+        printf '{"owner":"acme","projectNumber":7,"projectId":"P","statusFieldId":"F","statusOptions":{"Todo":"t","In Progress":"i","Blocked":"b","Done":"d"}}\\n'
+        exit 0 ;;
+    esac
+    echo "HTTP 404: Not Found" >&2; exit 1 ;;
+esac
 if [ "$1 $2" = "api user" ]; then echo "\${FAKE_ME:-tester}"; exit 0; fi
 if [ "$1" = "api" ]; then
   n="\${2##*/}"
@@ -327,6 +359,8 @@ function created(p: Project) {
         body: read("body"),
         labels: read("labels").split("\n").filter(Boolean),
         parent: read("parent").trim(),
+        repo: read("repo").trim() || "acme/repo",
+        comments: read("comments"),
       };
     })
     .sort((a, b) => a.n - b.n);
@@ -973,4 +1007,162 @@ describe("fabrica-create-issues", () => {
     },
     TIMEOUT,
   );
+});
+
+// Bitácora TruckConnect, 2026-12-22 (`/fabrica:issues 75`): una épica del
+// admin con historias para la API obligó a renombrar fases en tasks.md y a
+// crear a mano las issues de la API, agregarlas a su tablero, sacar
+// `pending` de las que esperaban a otro repo y moverlas a Blocked.
+describe("fabrica-create-issues con historias en otro repo", () => {
+  function crossRepoPlan(): Plan {
+    const plan = validPlan();
+    const us2 = plan.issues.find((e) => e.key === "US2")!;
+    us2.repo = "acme/api";
+    us2.dependsOn = [];
+    plan.issues.find((e) => e.key === "polish")!.dependsOn = ["US1"];
+    return plan;
+  }
+
+  it(
+    "crea la historia en su repo, colgada de la épica y en la cola de ese repo",
+    () => {
+      const p = project();
+      const sha = writePlan(p, crossRepoPlan());
+
+      const { code, out } = create(p, sha);
+
+      expect(code, out).toBe(0);
+      const us2 = byKey(p, "US2");
+      expect(us2.repo).toBe("acme/api");
+      expect(us2.parent).toBe(String(EPIC));
+      expect(us2.labels).toContain("pending");
+      expect(byKey(p, "US1").repo).toBe("acme/repo");
+      expect(out).toContain(`acme/api#${us2.n}`);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "la que espera a una issue de otro repo no entra a la cola, va a Blocked y dice a cuál espera",
+    () => {
+      const p = project();
+      const plan = crossRepoPlan();
+      plan.issues.find((e) => e.key === "polish")!.dependsOn = ["US1", "US2"];
+      const sha = writePlan(p, plan);
+      mkdirSync(path.join(p.dir, ".plan"));
+      writeFileSync(
+        path.join(p.dir, ".plan/project.json"),
+        JSON.stringify({
+          owner: "acme",
+          projectNumber: 3,
+          projectId: "P",
+          statusFieldId: "F",
+          statusOptions: { Todo: "t", Blocked: "b" },
+        }),
+      );
+
+      const { code, out } = create(p, sha);
+
+      expect(code, out).toBe(0);
+      const us2 = byKey(p, "US2");
+      const polish = byKey(p, "polish");
+      expect(polish.labels).not.toContain("pending");
+      expect(polish.labels).toContain(`blocked-by-${byKey(p, "US1").n}`);
+      expect(polish.labels).not.toContain(`blocked-by-${us2.n}`);
+      expect(polish.comments).toContain(`acme/api#${us2.n}`);
+      const edits = log(p).filter((l) => l.startsWith("project item-edit"));
+      expect(edits.filter((l) => l.endsWith(" b"))).toHaveLength(1);
+      // Setup y US1; US2 va al tablero de acme/api, que aquí no tiene.
+      expect(edits.filter((l) => l.endsWith(" t"))).toHaveLength(2);
+      expect(byKey(p, "US1").labels).toContain("pending");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "queue: false la crea fuera de la cola",
+    () => {
+      const p = project();
+      const plan = crossRepoPlan();
+      plan.issues.find((e) => e.key === "US1")!.queue = false;
+      const sha = writePlan(p, plan);
+
+      const { code, out } = create(p, sha);
+
+      expect(code, out).toBe(0);
+      expect(byKey(p, "US1").labels).not.toContain("pending");
+      expect(byKey(p, "setup").labels).toContain("pending");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "agrega la issue al tablero de su repo, leído de su .plan/project.json",
+    () => {
+      const p = project();
+      const sha = writePlan(p, crossRepoPlan());
+
+      const { code, out } = create(p, sha, { FAKE_BOARDS: "acme/api" });
+
+      expect(code, out).toBe(0);
+      const us2 = byKey(p, "US2");
+      expect(
+        log(p).some(
+          (l) =>
+            l.startsWith("project item-add 7") &&
+            l.includes(`https://github.com/acme/api/issues/${us2.n}`),
+        ),
+      ).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "al correrla otra vez no duplica la del otro repo",
+    () => {
+      const p = project();
+      const sha = writePlan(p, crossRepoPlan());
+
+      create(p, sha);
+      const { code, out } = create(p, sha);
+
+      expect(code, out).toBe(0);
+      expect(created(p)).toHaveLength(4);
+      expect(out).toMatch(/US2: #\d+ \(ya existía\)/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "rechaza un repo mal escrito y un repo en Setup o Polish",
+    () => {
+      const p = project();
+      const bad = crossRepoPlan();
+      bad.issues.find((e) => e.key === "US2")!.repo = "api";
+      const { code, out } = create(p, writePlan(p, bad));
+      expect(code).not.toBe(0);
+      expect(out).toMatch(/repo/);
+
+      const onSetup = validPlan();
+      onSetup.issues.find((e) => e.key === "setup")!.repo = "acme/api";
+      const second = create(p, writePlan(p, onSetup));
+      expect(second.code).not.toBe(0);
+      expect(second.out).toMatch(/solo una historia/);
+      expect(created(p)).toHaveLength(0);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("el skill issues explica las historias de otro repo", () => {
+  it("nombra repo, queue y Blocked", () => {
+    const skill = readFileSync(
+      path.join(PLUGIN_ROOT, "skills/issues/SKILL.md"),
+      "utf8",
+    ).replace(/\s+/g, " ");
+    expect(skill).toContain('"repo": "owner/nombre"');
+    expect(skill).toContain('"queue": false');
+    expect(skill).toMatch(/en Blocked/);
+    expect(skill).toMatch(/No renombres las fases/);
+  });
 });
