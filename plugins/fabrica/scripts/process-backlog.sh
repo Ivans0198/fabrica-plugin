@@ -279,10 +279,14 @@ stop_worktree_processes() {  # issue number
   local n="$1" dir pids="" p cwd
   dir=$(cd "$(worktree_dir_for "$n")" 2>/dev/null && pwd -P) || return 0
   if [ -d /proc/self ]; then
-    for p in /proc/[0-9]*; do
-      cwd=$(readlink "$p/cwd" 2>/dev/null) || continue
+    # Un solo find para todos los procesos: un readlink por proceso eran
+    # cientos de forks, y con la máquina cargada tardaba medio minuto.
+    local line
+    while IFS= read -r line; do
+      p=${line%% *}
+      cwd=${line#* }
       case "$cwd" in "$dir" | "$dir"/*) pids="$pids ${p#/proc/}" ;; esac
-    done
+    done < <(find /proc/[0-9]*/cwd -maxdepth 0 -printf '%h %l\n' 2>/dev/null)
   elif command -v lsof >/dev/null 2>&1; then
     pids=$(lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="$dir" '
       /^p/ { pid = substr($0, 2) }
