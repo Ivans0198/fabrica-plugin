@@ -13,6 +13,12 @@
 #      `blocked-by-N`, colgada de la épica y en Todo del tablero si hay;
 #   3. recién al final agrega `pending` a las que no estén ya en curso.
 #
+# Una historia con `repo` se crea en ese repo, colgada igual de la épica y en
+# el tablero de ese repo (su .plan/project.json en la rama por defecto). Las
+# dependencias entre repos no son etiquetas: la que espera a una issue de otro
+# repo, y la que lleva `queue: false`, se crean fuera de la cola, en Blocked y
+# con un comentario que dice a qué espera.
+#
 # Cada cuerpo lleva <!-- fabrica-key: <épica>/<clave> sha=<huella> -->. Al
 # empezar busca esas marcas en el repo: una issue ya creada se salta, y si su
 # huella cambió, para. Así una corrida cortada se retoma desde cualquier
@@ -98,9 +104,20 @@ get() { cat "$WORK/$1.$2" 2>/dev/null || true; }
 LIST_LIMIT=1000
 ME=$(gh api user -q .login) && [ -n "$ME" ] \
   || die "No pude saber con qué cuenta de GitHub corres (gh api user). No creé nada."
-gh issue list --state all --limit "$LIST_LIMIT" --json number,body,author > "$WORK/list.json" \
-  || die "No pude listar las issues del repo para saber cuáles ya existen. No creé nada; vuelve a intentarlo."
-node "$PLAN_JS" markers "$WORK/list.json" "$EPIC" "$LIST_LIMIT" "$ME" > "$WORK/markers" || exit 1
+# Los repos de la épica: este y los de las historias que van en otro.
+REPOS=("$REPO")
+while IFS=$'\t' read -r i _key _title _priority _size repo _rest; do
+  [[ "$i" =~ ^[0-9]+$ ]] && [ "$repo" != "-" ] || continue
+  [ "$repo" != "$REPO" ] || die "La historia $_key lleva repo $repo, que es este mismo repo: quita repo del JSON."
+  [[ " ${REPOS[*]} " == *" $repo "* ]] || REPOS+=("$repo")
+done <<< "$PLAN"
+
+: > "$WORK/markers"
+for r in "${REPOS[@]}"; do
+  gh issue list --state all --limit "$LIST_LIMIT" --json number,body,author -R "$r" > "$WORK/list.json" \
+    || die "No pude listar las issues de $r para saber cuáles ya existen. No creé nada; vuelve a intentarlo."
+  node "$PLAN_JS" markers "$WORK/list.json" "$EPIC" "$LIST_LIMIT" "$ME" >> "$WORK/markers" || exit 1
+done
 while read -r n key sha; do
   [ -n "${n:-}" ] || continue
   put found "$key" "$n"
@@ -118,25 +135,54 @@ while IFS=$'\t' read -r i key _rest; do
     || die "La issue #$n ($key) ya existe con otro contenido. No creé nada. Corrígela a mano en GitHub o deja la entrada $key como estaba en el JSON."
 done <<< "$PLAN"
 
-for label in pending priority:high priority:medium priority:low size:S size:M; do
-  gh label create "$label" > /dev/null 2>&1 || true
+for r in "${REPOS[@]}"; do
+  for label in pending priority:high priority:medium priority:low size:S size:M; do
+    gh label create "$label" -R "$r" > /dev/null 2>&1 || true
+  done
 done
 
-parent_of() { # número
+parent_of() { # número repo
   gh api graphql -f query='
     query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) { issue(number: $number) { parent { number } } }
-    }' -f owner="${REPO%%/*}" -f name="${REPO##*/}" -F number="$1" \
+    }' -f owner="${2%%/*}" -f name="${2##*/}" -F number="$1" \
     | node "$PLAN_JS" parent | tr -d '\r'
+}
+
+# Pone la issue en el tablero de su repo. El de este repo es .plan/project.json
+# del checkout; el de otro, el suyo en la rama por defecto de ese repo.
+board_status() { # número repo estado
+  local n=$1 r=$2 status=$3 dir
+  if [ "$r" = "$REPO" ]; then
+    dir=$ROOT
+  else
+    dir="$WORK/board-${r//\//_}"
+    if [ ! -d "$dir" ]; then
+      mkdir -p "$dir/.plan"
+      gh api "repos/$r/contents/.plan/project.json" -H "Accept: application/vnd.github.raw" \
+        > "$dir/.plan/project.json" 2>/dev/null < /dev/null \
+        || rm -f "$dir/.plan/project.json"
+    fi
+  fi
+  (cd "$dir" && GH_REPO="$r" FABRICA_NO_QUEUE=1 bash "$SCRIPT_DIR/task-status.sh" "$n" "$status") > /dev/null 2>&1 < /dev/null \
+    || echo "  ⚠ no pude poner $r#$n en $status del tablero (¿token sin permiso 'project'?)" >&2
+}
+
+ref() { # repo número: #N en este repo, owner/nombre#N en otro
+  if [ "$1" = "$REPO" ]; then echo "#$2"; else echo "$1#$2"; fi
 }
 
 ORDER=()
 # El plan entra por el descriptor 3: así ningún comando del bucle que lea la
 # entrada estándar se come las líneas que faltan.
-while IFS=$'\t' read -r i key title priority size deps <&3; do
+while IFS=$'\t' read -r i key title priority size repo hold deps <&3; do
   [[ "$i" =~ ^[0-9]+$ ]] || continue
   ORDER+=("$key")
   body="$WORK/body-$i.md"
+  r=$REPO
+  [ "$repo" = "-" ] || r=$repo
+  put repo "$key" "$r"
+  put hold "$key" "$hold"
 
   n=$(get found "$key")
   if [ -n "$n" ]; then
@@ -145,27 +191,44 @@ while IFS=$'\t' read -r i key title priority size deps <&3; do
     echo "  = $key: #$n (ya existía)"
   else
     labels=(--label "priority:$priority" --label "size:$size")
+    elsewhere=()
     for dep in $deps; do
       dep_n=$(get num "$dep")
-      gh label create "blocked-by-$dep_n" --description "Bloqueada hasta que se cierre #$dep_n" > /dev/null 2>&1 < /dev/null || true
+      dep_r=$(get repo "$dep")
+      # blocked-by-N nombra una issue del mismo repo: la de otro repo va en
+      # el comentario y la issue queda fuera de la cola.
+      if [ "$dep_r" != "$r" ]; then
+        elsewhere+=("$dep_r#$dep_n")
+        continue
+      fi
+      gh label create "blocked-by-$dep_n" --description "Bloqueada hasta que se cierre #$dep_n" -R "$r" > /dev/null 2>&1 < /dev/null || true
       labels+=(--label "blocked-by-$dep_n")
     done
-    url=$(gh issue create --title="$title" --body-file "$body" "${labels[@]}" < /dev/null)
+    url=$(gh issue create --title="$title" --body-file "$body" "${labels[@]}" -R "$r" < /dev/null)
     n="${url##*/}"
     [[ "$n" =~ ^[0-9]+$ ]] || die "gh no devolvió el número de la issue creada para $key ($url)."
-    echo "  + $key: #$n"
+    echo "  + $key: $(ref "$r" "$n")"
     put new "$key" 1
+    if [ "$hold" = hold ]; then
+      if [ "${#elsewhere[@]}" -gt 0 ]; then
+        note="Fuera de la cola: espera a ${elsewhere[*]}, de otro repo. Cuando se cierre, pásala a Todo en el tablero o ponle \`pending\`."
+      else
+        note="Fuera de la cola por el plan (\`queue: false\`). Para que un worker la tome, pásala a Todo en el tablero o ponle \`pending\`."
+      fi
+      gh issue comment "$n" --body "$note" -R "$r" > /dev/null < /dev/null \
+        || echo "  ⚠ no pude comentar en $(ref "$r" "$n") a qué espera" >&2
+    fi
   fi
   put num "$key" "$n"
 
-  if [ "$(parent_of "$n" < /dev/null)" != "$EPIC" ]; then
-    id=$(gh api "repos/$REPO/issues/$n" < /dev/null | node "$PLAN_JS" id | tr -d '\r')
+  if [ "$(parent_of "$n" "$r" < /dev/null)" != "$EPIC" ]; then
+    id=$(gh api "repos/$r/issues/$n" < /dev/null | node "$PLAN_JS" id | tr -d '\r')
     gh api --method POST "repos/$REPO/issues/$EPIC/sub_issues" -F "sub_issue_id=$id" > /dev/null < /dev/null
   fi
   if [ -n "$(get new "$key")" ]; then
     # Sin encolar todavía: pending va al final, cuando todo quedó enlazado.
-    FABRICA_NO_QUEUE=1 bash "$SCRIPT_DIR/task-status.sh" "$n" "Todo" > /dev/null 2>&1 < /dev/null \
-      || echo "  ⚠ no pude poner #$n en Todo del tablero (¿token sin permiso 'project'?)" >&2
+    # Una fuera de la cola va a Blocked: en Todo, el tablero la encolaría.
+    if [ "$hold" = hold ]; then board_status "$n" "$r" Blocked; else board_status "$n" "$r" Todo; fi
   fi
 done 3<<< "$PLAN"
 
@@ -173,12 +236,18 @@ done 3<<< "$PLAN"
 # esperando a una persona o cerrada no se vuelve a encolar.
 for key in "${ORDER[@]}"; do
   n=$(get num "$key")
-  state=$(gh issue view "$n" --json state,labels | node "$PLAN_JS" state | tr -d '\r')
+  r=$(get repo "$key")
+  [ "$(get hold "$key")" = hold ] && continue
+  state=$(gh issue view "$n" --json state,labels -R "$r" | node "$PLAN_JS" state | tr -d '\r')
   labels=",${state#* },"
   case "$state" in "OPEN "*) ;; *) continue ;; esac
   [[ "$labels" == *",pending,"* || "$labels" == *",in-progress,"* || "$labels" == *",needs-human,"* ]] && continue
-  gh issue edit "$n" --add-label pending > /dev/null
+  gh issue edit "$n" --add-label pending -R "$r" > /dev/null
 done
 
-echo "Listo: ${#ORDER[@]} issues de la épica #$EPIC en la cola."
-for key in "${ORDER[@]}"; do echo "  $key → #$(get num "$key")"; done
+echo "Listo: ${#ORDER[@]} issues de la épica #$EPIC."
+for key in "${ORDER[@]}"; do
+  line="  $key → $(ref "$(get repo "$key")" "$(get num "$key")")"
+  [ "$(get hold "$key")" = hold ] && line="$line (fuera de la cola, en Blocked)"
+  echo "$line"
+done

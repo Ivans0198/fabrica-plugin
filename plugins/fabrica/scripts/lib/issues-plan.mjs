@@ -4,7 +4,10 @@
 //   node issues-plan.mjs plan <json> <carpeta>  valida el JSON contra tasks.md,
 //       escribe el cuerpo de cada issue en <carpeta>/body-<i>.md e imprime el
 //       plan: líneas "@@sha", "@@epic", "@@dir" y una por issue, en orden de
-//       dependencias: i<TAB>clave<TAB>título<TAB>prioridad<TAB>tamaño<TAB>dependencias
+//       dependencias: i<TAB>clave<TAB>título<TAB>prioridad<TAB>tamaño<TAB>repo<TAB>cola<TAB>dependencias
+//       (repo: owner/nombre de una historia que va en otro repo, o "-";
+//       cola: "queue", o "hold" si no entra a la cola: queue false, o espera
+//       a una issue de otro repo)
 //   node issues-plan.mjs markers <archivo> <épica> <límite> <cuenta>
 //       (el archivo: gh issue list --json number,body,author) imprime
 //       "número clave huella" de las issues ya creadas para esa épica; para
@@ -17,6 +20,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const TASK = /^T\d{3,}$/;
 const PRIORITIES = ["high", "medium", "low"];
 const SIZES = ["S", "M"];
@@ -166,6 +170,16 @@ function validate(data, errors) {
       fail(`${where}: una issue de tamaño L se parte antes de crearla`);
     else if (!SIZES.includes(entry.size))
       fail(`${where}: size tiene que ser S o M`);
+    if (entry.repo !== undefined) {
+      if (typeof entry.repo !== "string" || !REPO.test(entry.repo))
+        fail(`${where}: repo tiene que ser owner/nombre, como acme/api`);
+      else if (entry.phase !== "story")
+        fail(
+          `${where}: solo una historia puede ir en otro repo; Setup y Polish son de este`,
+        );
+    }
+    if (entry.queue !== undefined && typeof entry.queue !== "boolean")
+      fail(`${where}: queue tiene que ser true o false`);
     if (
       !Array.isArray(entry.dependsOn) ||
       entry.dependsOn.some((d) => typeof d !== "string")
@@ -241,7 +255,6 @@ function validate(data, errors) {
         : `${e.key} lleva ${e.tasks.length} tareas (máximo ${MAX_TASKS}): parte la historia en la spec (/fabrica:tasks) antes de crear las issues`,
     );
   }
-  const storyKeys = [...storyEntries.values()].map((e) => e.key);
   for (const e of issues) {
     for (const d of e.dependsOn) {
       if (d === e.key) fail(`${e.key} depende de sí misma`);
@@ -249,15 +262,20 @@ function validate(data, errors) {
     }
   }
   if (polishes.length === 1) {
-    const missing = storyKeys.filter((k) => !polishes[0].dependsOn.includes(k));
+    // Una historia de otro repo no bloquea el Polish de este: si Polish la
+    // espera, queda fuera de la cola hasta que se cierre.
+    const missing = [...storyEntries.values()]
+      .filter((e) => !e.repo && !polishes[0].dependsOn.includes(e.key))
+      .map((e) => e.key);
     if (missing.length)
       fail(
         `Polish tiene que depender de todas las historias; le faltan ${missing.join(", ")}`,
       );
   }
   for (const setup of setups) {
+    // El Setup es de este repo: una historia de otro no lo necesita.
     const missing = [...storyEntries.values()]
-      .filter((e) => !e.dependsOn.includes(setup.key))
+      .filter((e) => !e.repo && !e.dependsOn.includes(setup.key))
       .map((e) => e.key);
     if (missing.length)
       fail(
@@ -321,6 +339,8 @@ function checkSharedFiles(order, taskFiles, fail) {
     for (const b of order.slice(i + 1)) {
       if (ancestors.get(b.key).has(a.key) || ancestors.get(a.key).has(b.key))
         continue;
+      // En repos distintos no hay archivo que choque.
+      if ((a.repo ?? "") !== (b.repo ?? "")) continue;
       const inA = filesOf(a);
       const shared = [...filesOf(b)].filter((f) => inA.has(f)).sort();
       if (shared.length)
@@ -334,8 +354,11 @@ function checkSharedFiles(order, taskFiles, fail) {
 function entrySha(entry) {
   const { key, phase, story, title, body, priority, size, dependsOn, tasks } =
     entry;
+  // repo entra solo cuando está: las huellas de las issues ya creadas sin él
+  // no cambian.
   return sha256(
     JSON.stringify({
+      ...(entry.repo ? { repo: entry.repo } : {}),
       key,
       phase,
       story: story ?? null,
@@ -370,7 +393,11 @@ function plan(file, outDir) {
     `@@epic ${epic}`,
     `@@dir ${featureDir}`,
   ];
+  const repoOf = new Map(order.map((e) => [e.key, e.repo ?? ""]));
   order.forEach((entry, i) => {
+    const waitsElsewhere = entry.dependsOn.some(
+      (d) => repoOf.get(d) !== (entry.repo ?? ""),
+    );
     const marks = [
       `<!-- fabrica-key: ${epic}/${entry.key} sha=${entrySha(entry)} -->`,
       `<!-- fabrica-spec: dir=${featureDir} story=${entry.story ?? "-"} phase=${entry.phase} tasks=${entry.tasks.join(",")} -->`,
@@ -386,6 +413,8 @@ function plan(file, outDir) {
         entry.title,
         entry.priority,
         entry.size,
+        entry.repo ?? "-",
+        entry.queue === false || waitsElsewhere ? "hold" : "queue",
         entry.dependsOn.join(" "),
       ].join("\t"),
     );
