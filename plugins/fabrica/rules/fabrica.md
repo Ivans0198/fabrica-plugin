@@ -30,6 +30,10 @@ stop the ones you started before you finish. A process started as a child
 of the session, a background Bash task included, keeps `claude -p` from
 exiting, so a headless run hangs after its last message. An emulator may
 stay up for the person if it was started detached: say so in the report.
+Stop each one by the PID you saved when you started it (`echo $! > <pidfile>`,
+then `kill "$(cat <pidfile>)"`), never `pkill -f` or `pgrep -f` with a
+pattern: the pattern is also in the command line of the shell that runs it,
+and that shell dies too.
 
 ## Definition of Done
 
@@ -113,6 +117,15 @@ credentials or a real backend:
 For every task: write the tests FIRST from the acceptance criteria, confirm
 they fail, then implement until green. Never weaken or delete a test to make
 it pass. If a test seems wrong, say so explicitly and ask.
+
+Simulated data (a mock, a fixture, a fake GPS position) must be shaped like
+the real ones: decimals where a device sends decimals, the `-1` iOS sends
+for an unknown heading, long and accented names. A fake GPS that sent whole
+numbers hid that the API rejects more than 2 decimals, and every position
+from a real iPhone got a 400 (mobile #231). When the app sends a payload to
+an API, add a contract test that runs it through the API's own validators,
+or a copy of their rules: `openapi.json` does not say everything (it has no
+maximum of decimals).
 
 ## Clean code standards
 

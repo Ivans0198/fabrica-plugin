@@ -75,7 +75,10 @@ problems=$(jq -r --arg list "$profiles" '
        (if $p.developmentClient == true
         then "\($name): developmentClient es solo para development; un build para instalar no lo lleva."
         else empty end),
-       (if ($name | test("^demo(-|$)")) then
+       # Un demo-* con environment de EAS y sin EXPO_PUBLIC_DEMO es una demo
+       # contra la API real: la URL sale de las variables de EAS (mobile #224).
+       (if ($name | test("^demo(-|$)"))
+           and ((($p.environment // "") == "") or ($env | has("EXPO_PUBLIC_DEMO"))) then
           (if ($env.EXPO_PUBLIC_DEMO // "") != "1"
            then "\($name): falta env.EXPO_PUBLIC_DEMO = \"1\": sin él, el build sale sin los datos de prueba y sin back."
            else empty end)
@@ -84,7 +87,8 @@ problems=$(jq -r --arg list "$profiles" '
            then "\($name): trae EXPO_PUBLIC_DEMO. Solo los perfiles demo y demo-* llevan los datos de prueba."
            else empty end),
           (($env.EXPO_PUBLIC_API_URL // "") as $url
-           | if $url == "" then "\($name): falta env.EXPO_PUBLIC_API_URL con la URL de la API."
+           | if $url == "" and ($p.environment // "") != "" then empty
+             elif $url == "" then "\($name): falta env.EXPO_PUBLIC_API_URL con la URL de la API, o un environment de EAS que la tenga."
              elif ($url | startswith("https://") | not) then "\($name): EXPO_PUBLIC_API_URL (\($url)) tiene que ser https: un build release no permite HTTP en claro."
              elif ($url | local_url) then "\($name): EXPO_PUBLIC_API_URL (\($url)) apunta a la máquina local, no a una API publicada."
              else empty end)
@@ -104,10 +108,15 @@ warnings=$(jq -r --arg list "$profiles" '
   . as $root
   | $list | split("\n")[] | select(length > 0) as $name
   | ($root | resolved($name; [])) as $p
+  | (if ($p.environment // "") != "" and (($p.env // {}).EXPO_PUBLIC_API_URL // "") == ""
+        and (($p.env // {}).EXPO_PUBLIC_DEMO // "") != "1"
+     then "\($name): la URL de la API sale del environment \"\($p.environment)\" de EAS. Comprueba que esté: eas env:list --environment \($p.environment)."
+     else empty end),
+    ($p
   | select(($p.distribution // "store") == "store"
            and ($p.env.APP_VARIANT // "") != ""
            and (($root.submit[$name].ios.ascAppId // "") | tostring) == "")
-  | "\($name): falta submit.\($name).ios.ascAppId. Sin él, eas submit crea la app de App Store Connect con el bundle de producción y Apple descarta el build de la variante sin mostrarlo. Antes del primer envío, la persona crea la app en App Store Connect (Apps, +, New App) con el bundle id de la variante, y su número (el de /apps/<número>/ en la URL) va en ascAppId."
+  | "\($name): falta submit.\($name).ios.ascAppId. Sin él, eas submit crea la app de App Store Connect con el bundle de producción y Apple descarta el build de la variante sin mostrarlo. Antes del primer envío, la persona crea la app en App Store Connect (Apps, +, New App) con el bundle id de la variante, y su número (el de /apps/<número>/ en la URL) va en ascAppId.")
 ' "$eas")
 if [ -n "$warnings" ]; then
   echo "⚠️  Antes de enviar a la tienda:" >&2
